@@ -19,7 +19,15 @@ No teacher handbook or official Sprint 1 handout was present in the workspace. A
 | [Integrate Linux build and all owner suites](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/13) | Shujaan | Makefile, .github/workflows/ci.yml, docs/testing.md | Clean checkout builds and every integrated suite fails CI on regression. | Run make clean, make, make test and inspect a Linux Actions run. | Bootstrap CI provided, full integration pending |
 | [Check Sprint 1 evidence against the handbook](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/14) | Abdullah | docs/requirements.md, docs/ai-usage.md, docs/sprint-1.md | Every official item has an owner, test and evidence or a recorded gap. | Compare handbook items to tracker and actual PR/CI runs. | Blocked on handbook |
 
-On Abdullah's feature branch, issues 2–4 have implementations in core/src/compiler.c, core/src/runner.c and tests/compiler_runner/. The test-compiler target exercises their acceptance criteria, and make test also runs the contract check and both terminal demos. See the feature PR for commit-specific CI results. Team review is pending.
+The following statuses supersede the foundation snapshot above for Abdullah's feature branch.
+
+| Issues | Feature status | Acceptance evidence |
+| --- | --- | --- |
+| 1 | Contract implemented and verified, peer review pending | [Foundation Ubuntu check](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/actions/runs/47823691257) |
+| 2–4 | Engine and regression suite implemented and verified, peer review pending | [Ubuntu feature check](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/actions/runs/47824325248), [observations by requirement](testing.md) |
+| 5–12 | Assigned to the named module owners, implementation pending | Individual issue acceptance criteria above |
+| 13 | Bootstrap build and CI verified, all-module integration pending | Engine CI currently builds and executes the contract, runner suite and two demos |
+| 14 | Official reconciliation pending | Teacher handbook needed |
 
 | Additional project requirement | Owner | File or location | Acceptance and verification | Status |
 | --- | --- | --- | --- | --- |
