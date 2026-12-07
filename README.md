@@ -31,7 +31,18 @@ make
 make test
 ```
 
-The foundation test compiles the shared header and runs its contract check. On `feat/abdullah-compiler-runner`, use `make test-compiler` for real fixture compilation and execution. Run `make clean` to remove build outputs. Open a checkout in VS Code with `code .` from the Linux shell. On Windows, select the WSL extension when using a WSL checkout.
+The foundation test compiles the shared header and runs its contract check. To try Abdullah's engine, run the following from the checkout root on Ubuntu 22.04 or newer with Linux 5.9+ and glibc 2.34+ for close_range:
+
+```sh
+git switch feat/abdullah-compiler-runner
+make
+make test-compiler
+./build/engine-demo c
+./build/engine-demo cpp
+make test
+```
+
+Each demo compiles its local echo fixture, sends “Hello from JudgeBox” followed by a newline, and reports the captured output and exit status. Run `make clean` to remove build outputs. Open the checkout in VS Code with `code .` from the Linux shell. On Windows, select the WSL extension when using a WSL checkout.
 
 ## Repository map and Sprint 1 progress
 

@@ -19,6 +19,8 @@ No teacher handbook or official Sprint 1 handout was present in the workspace. A
 | [Integrate Linux build and all owner suites](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/13) | Shujaan | Makefile, .github/workflows/ci.yml, docs/testing.md | Clean checkout builds and every integrated suite fails CI on regression. | Run make clean, make, make test and inspect a Linux Actions run. | Bootstrap CI provided, full integration pending |
 | [Check Sprint 1 evidence against the handbook](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/14) | Abdullah | docs/requirements.md, docs/ai-usage.md, docs/sprint-1.md | Every official item has an owner, test and evidence or a recorded gap. | Compare handbook items to tracker and actual PR/CI runs. | Blocked on handbook |
 
+On Abdullah's feature branch, issues 2–4 have implementations in core/src/compiler.c, core/src/runner.c and tests/compiler_runner/. The test-compiler target exercises their acceptance criteria, and make test also runs the contract check and both terminal demos. See the feature PR for commit-specific CI results. Team review is pending.
+
 | Additional project requirement | Owner | File or location | Acceptance and verification | Status |
 | --- | --- | --- | --- | --- |
 | Four independent contributions | All members | GitHub history and PRs | Verify authenticated authors and substantive reviewed diffs | Pending |
