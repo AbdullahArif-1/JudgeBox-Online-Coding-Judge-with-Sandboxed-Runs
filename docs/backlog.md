@@ -21,7 +21,7 @@ The [milestone](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-w
 
 ## Student-facing stories and proposed estimates
 
-These estimates were drafted during the handoff for planning review. They have not been ratified by the team or entered on a verified Projects board. Each issue above carries its acceptance and test procedure.
+These working estimates were entered on the verified Projects board during the handoff. Team ratification remains outstanding. Each issue above carries its acceptance and test procedure.
 
 | Issue | Story | Proposed points |
 | --- | --- | ---: |
@@ -40,13 +40,8 @@ These estimates were drafted during the handoff for planning review. They have n
 | 13 | As a reviewer, I can reproduce the Linux build and have failed suites fail CI. | 3 |
 | 14 | As the project leader, I can link each rubric criterion to evidence or an outstanding requirement. | 2 |
 
-## Projects handoff
+## Live Sprint 1 board
 
-GitHub denied the inventory query with `INSUFFICIENT_SCOPES`. The assigned issues and milestone are live. The proposed board title is **JudgeBox — Sprint Management**. Verify the course's required organization and inventory its Projects as well as Abdullah's before creating a personal board.
+The private board links all 17 existing issues. It groups cards by Backlog, Ready, In Progress, In Review and Done. Each card carries its actual GitHub assignee, Sprint 1 milestone, working story points and acceptance criteria. Issues #1–12 are In Review. Issues #13–14 and frontend issues #17–19 are In Progress. No cards are marked Done. [Board](https://github.com/users/AbdullahArif-1/projects/2/views/2) · [Verified card export](evidence/sprint-1/project.md)
 
-1. In a local PowerShell session, authenticate as AbdullahArif-1 with `gh auth login --hostname github.com --web --scopes project`. For an existing GitHub CLI login, use `gh auth refresh --hostname github.com --scopes project`. Confirm with `gh api user --jq .login`.
-2. Open the repository's Projects tab, Abdullah's profile Projects tab and the course organization's Projects tab if applicable. Check both open and closed boards for the title, repository links or existing JudgeBox issues. Reuse a matching board. If the inventory is clear and the owner is confirmed, create a board with the proposed title and link the existing JudgeBox repository.
-3. Configure the built-in Status options as **Backlog**, **Ready**, **In Progress**, **In Review** and **Done**. Add a numeric **Story points** field and a text **Acceptance criteria** field. Show Assignees and Milestone in the planning view. Use the Sprint 1 milestone filter. Put frontend items in a separate view so their progress is visible alongside the standalone core.
-4. Add existing repository issues #1–14 and #17–19. Each card then inherits its GitHub assignee. Copy the issue body's Acceptance text into the board field. For the three frontend issues use the deliverables in their descriptions. Populate Story points from the proposed estimates above after team confirmation. Preserve all existing issue IDs.
-5. The initial review candidates are #1–12, which have open implementation PRs. #13–14 remain In Progress pending whole-tree integration and course evidence. #17–19 are In Progress in a local frontend worktree. Suggested frontend estimates are 3, 5 and 5 respectively. Reconcile these planning values with the team. Use Done only after acceptance, review and integration evidence is available.
-6. Verify all 17 linked issue URLs are unique, the five statuses exist, every card has an assignee and acceptance criteria, and story points are numeric. Copy the verified board URL from its page.
+The board belongs to Abdullah's personal account. The authenticated account listed no organization memberships. Confirm the instructor's expected organization and private-board access before the LMS submission.
