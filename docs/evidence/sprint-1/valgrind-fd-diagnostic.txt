@@ -1,0 +1,83 @@
+cmp core/include/judge.h ../judgebox-engine/core/include/judge.h
+cmp core/include/judge.h ../judgebox-policy/core/include/judge.h
+cmp core/include/judge.h ../judgebox-pool/core/include/judge.h
+MEMCHECK=1 timeout -k 3 180 python3 tests/integration/run.py
+Testing real teammate modules
+job=41 wall_ms=9 user_us=0 system_us=7331 max_rss_kib=46700
+job=42 wall_ms=9 user_us=0 system_us=7138 max_rss_kib=47204
+    PID    PPID STAT COMMAND
+   1524    1523 S    memcheck-amd64-
+   1525    1524 S    memcheck-amd64-
+   1526    1524 S    memcheck-amd64-
+job=321 wall_ms=8 user_us=6469 system_us=0 max_rss_kib=47204
+job=322 wall_ms=8 user_us=3070 system_us=3070 max_rss_kib=47208
+job=324 wall_ms=8 user_us=6280 system_us=0 max_rss_kib=47208
+job=325 wall_ms=8 user_us=5952 system_us=0 max_rss_kib=46576
+job=326 wall_ms=8 user_us=0 system_us=6520 max_rss_kib=47208
+Job 41 | Accepted
+JudgeBox
+Job 42 | Accepted
+JudgeBox
+PASS oversized, incomplete and idle clients, disconnect, output limit, FD and child baselines
+PASS daemon and worker cleanup checked on context exit
+vg.1524 FILE DESCRIPTORS: 3 open (3 inherited) at exit. All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+Traceback (most recent call last):
+  File "/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/run.py", line 197, in <module>
+    main(parser.parse_args().demo)
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/run.py", line 140, in main
+    with server() as (proc, path, workers):
+         ~~~~~~^^
+  File "/usr/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/run.py", line 74, in server
+    check_logs(directory, [proc.pid, *workers])
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/run.py", line 34, in check_logs
+    assert "ERROR SUMMARY: 0 errors" in data, data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ==1525== Memcheck, a memory error detector
+==1525== Copyright (C) 2002-2024, and GNU GPL'd, by Julian Seward et al.
+==1525== Using Valgrind-3.26.0 and LibVEX; rerun with -h for copyright info
+==1525== Command: /mnt/d/OS\ lab\ project/JudgeBox-sockets/build/judged /mnt/d/OS\ lab\ project/JudgeBox-sockets/examples
+==1525== Parent PID: 1524
+==1525==
+==1525== File descriptor 3: AF_UNIX socket 3: <unknown> is already closed
+==1525==    at 0x4994D3B: close_range (syscall-template.S:120)
+==1525==    by 0x400600E: start_worker (worker.c:317)
+==1525==    by 0x400600E: jb_pool_start (worker.c:350)
+==1525==    by 0x40030B8: jb_serve (server.c:169)
+==1525==    by 0x489C600: (below main) (libc_start_call_main.h:59)
+==1525==  Previously closed
+==1525==    at 0x4994D21: close (close.c:27)
+==1525==    by 0x4005F3D: start_worker (worker.c:312)
+==1525==    by 0x4005F3D: jb_pool_start (worker.c:350)
+==1525==    by 0x40030B8: jb_serve (server.c:169)
+==1525==    by 0x489C600: (below main) (libc_start_call_main.h:59)
+==1525==  Originally opened
+==1525==    at 0x49AB44E: socketpair (syscall-template.S:120)
+==1525==    by 0x4005E72: start_worker (worker.c:273)
+==1525==    by 0x4005E72: jb_pool_start (worker.c:350)
+==1525==    by 0x40030B8: jb_serve (server.c:169)
+==1525==    by 0x489C600: (below main) (libc_start_call_main.h:59)
+==1525==
+==1525== FILE DESCRIPTORS: 3 open (3 inherited) at exit.
+==1525==
+==1525== HEAP SUMMARY:
+==1525==     in use at exit: 164,448 bytes in 2 blocks
+==1525==   total heap usage: 8 allocs, 6 frees, 164,780 bytes allocated
+==1525==
+==1525== LEAK SUMMARY:
+==1525==    definitely lost: 0 bytes in 0 blocks
+==1525==    indirectly lost: 0 bytes in 0 blocks
+==1525==      possibly lost: 0 bytes in 0 blocks
+==1525==    still reachable: 164,448 bytes in 2 blocks
+==1525==         suppressed: 0 bytes in 0 blocks
+==1525== Reachable blocks (those to which a pointer was found) are not shown.
+==1525== To see them, rerun with: --leak-check=full --show-leak-kinds=all
+==1525==
+==1525== For lists of detected and suppressed errors, rerun with: -s
+==1525== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)
+
+make: *** [Makefile:85: memcheck-system] Error 1

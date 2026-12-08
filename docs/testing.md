@@ -32,4 +32,6 @@ The [Ubuntu feature PR check](https://github.com/AbdullahArif-1/JudgeBox-Online-
 | Integration contract | Public header checks passed. Test hooks exercised parent deadline and child setup paths |
 | Interrupted I/O and quiet child | Repeated SIGALRM interrupted supervision. Deadline still terminated a fixture that closed both output streams |
 
-Local Windows has no WSL distribution installed. Local Linux and Valgrind checks remain unexecuted. The other three owners' modules and the integrated network path await implementation.
+## Socket feature and assembled owner modules
+
+Use the [Sprint 1 guide](sprint-demo.md) to select the exact dependency revisions, run the independent protocol harness, build the daemon and run the full suite with native and container toolchains. The transcripts and the earlier Valgrind descriptor warning are in [Sprint 1 evidence](evidence/sprint-1/README.md).

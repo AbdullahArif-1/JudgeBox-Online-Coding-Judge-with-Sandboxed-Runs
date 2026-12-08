@@ -25,10 +25,20 @@ Supply limits for every run. A NULL policy is valid with all limits disabled. No
 | jb_read_request(fd, job) / jb_write_request(fd, job) | Read/write exactly one request, handling partial I/O, EINTR and disconnects. The server supplies limits from its registry. |
 | jb_read_response(fd, response) / jb_write_response(fd, response) | Read/write one bounded result. Transport borrows fd. Caller closes it. |
 
-Core transport helpers return JB_INVALID for malformed or truncated frames and JB_SYSTEM for local OS failures. Dedicated worker IPC can use versioned local framing. The public TCP frame is independent of ABI padding.
+Core transport helpers return JB_INVALID for malformed or truncated frames and JB_SYSTEM for local OS failures. Dedicated worker IPC can use versioned local framing. The version 1 stream frame is independent of ABI padding.
 
-## Loopback protocol version 1
+## Stream protocol version 1
 
 One request and response per connection. Unsigned multibyte fields are big-endian. Request header in order is magic (4 ASCII bytes JBOX), version (u8 = 1), kind (u8 = 1), fixture_id (u16), job id (u32), input_len (u32), then input bytes. Fixture 1 selects a reviewed C echo program and fixture 2 selects a reviewed C++ echo program. Future registry changes require agreement. Reject unknown IDs and lengths beyond JB_INPUT_MAX before allocating or reading a payload. The reader fills language from the registry. The client cannot set limits or choose filesystem paths.
 
 Response header is magic JBOX, version (u8 = 1), kind (u8 = 2), verdict (u8, header enum values 0–7), flags (u8, bit 0 stdout truncated, bit 1 stderr truncated), job id (u32), stdout_len (u32), stderr_len (u32). Append stdout then stderr bytes. Each length is at most JB_CAPTURE_MAX. Reject reserved flags. The wire response carries no raw wait status or accounting. Initialize those local fields to zero when decoding. Close malformed connections without dispatch. A server may enforce stricter per-connection deadlines and must bound its error reporting.
+
+## Sprint 1 Unix socket binding
+
+The framing above also operates on the private AF_UNIX stream used by the terminal program. The daemon creates a new owner-only directory under /tmp and prints its absolute socket path. It checks filesystem identity at removal. Existing pathnames cannot be supplied as a bind destination.
+
+IDs are chosen by clients and must be unique among admitted jobs. A duplicate or full queue returns Internal Error with the same request ID and a bounded stderr reason. Invalid framing closes the connection. No grading callback runs for rejected requests. The daemon admits two executing and four queued jobs. A worker-completion semaphore wakes the scheduling logic during its 10 ms polling cycle. The parent serializes FIFO and pool calls and uses the returned ID to select the waiting connection.
+
+The operator selects a trusted directory containing echo.c and echo.cpp. The answer for this exercise is the exact byte sequence `JudgeBox\n`. Each exercise uses 1 CPU second, 131072 KiB address space and a 500 ms wall deadline. The client selects the exercise that supplies those settings. The public v1 wire format does not encode caller-selected expectations, limits or measurements. Timing and usage appear in the daemon log. Queue admission and duplicate messages use the existing verdict range.
+
+A frame has a one-second transfer deadline. The CLI allows 60 seconds for its result. Executing jobs have a 15-second supervisor budget beyond the normal 500 ms run deadline. After a worker's completion notice, a three-second watchdog bounds blocking pool collection using Linux pidfds. SIGTERM and SIGINT stop intake and drain admitted work. Unexpected worker exit fails outstanding requests, stops the pool and exits the service.
