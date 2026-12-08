@@ -3,6 +3,7 @@ import argparse
 import contextlib
 import os
 from pathlib import Path
+import re
 import select
 import shutil
 import signal
@@ -33,9 +34,10 @@ def check_logs(directory, pids):
         data = log.read_text()
         # A worker inherits the parent's reachable FIFO/pool allocations across fork.
         assert "ERROR SUMMARY: 0 errors" in data, data
+        assert re.search(r"FILE DESCRIPTORS: 3 open \(3 (?:std|inherited)\) at exit\.", data), data
         assert "definitely lost: 0 bytes" in data or "All heap blocks were freed" in data, data
         print(log.name, *(line.split("== ", 1)[-1].strip() for line in data.splitlines()
-                          if any(x in line for x in ("ERROR SUMMARY", "definitely lost:", "still reachable:", "All heap blocks"))))
+                          if any(x in line for x in ("FILE DESCRIPTORS", "ERROR SUMMARY", "definitely lost:", "still reachable:", "All heap blocks"))))
 
 
 @contextlib.contextmanager
