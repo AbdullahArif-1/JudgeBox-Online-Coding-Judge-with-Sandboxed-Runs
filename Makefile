@@ -10,7 +10,7 @@ POOL = $(addprefix $(POOL_DIR)/core/src/,queue.c worker.c)
 MODULES = $(ENGINE) $(POLICY) $(POOL)
 HEADER = core/include/judge.h
 LOCAL = core/src/transport.h
-SERVER = core/src/server.c core/src/main.c
+SERVER = core/src/server.c core/src/main.c core/src/fixture.c
 FULL = $(if $(filter-out $(wildcard $(MODULES)),$(MODULES)),,yes)
 .PHONY: all clean test test-protocol test-compiler test-queue test-limits test-system test-integration memcheck memcheck-system demo check-headers
 
@@ -37,7 +37,7 @@ check-headers:
 	cmp $(HEADER) $(POOL_DIR)/$(HEADER)
 
 build/judged: $(SERVER) core/src/socket.c $(MODULES) $(HEADER) $(LOCAL) $(ENGINE_DIR)/core/src/engine_internal.h | build check-headers
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter %.c,$^) -o $@ -pthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I"$(ENGINE_DIR)/core/src" $(filter %.c,$^) -o $@ -pthread
 
 build/engine-demo: $(ENGINE_DIR)/tests/compiler_runner/demo.c $(ENGINE) $(HEADER) $(ENGINE_DIR)/core/src/engine_internal.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter %.c,$^) -o $@

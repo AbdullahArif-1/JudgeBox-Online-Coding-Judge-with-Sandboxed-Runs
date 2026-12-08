@@ -13,4 +13,8 @@ typedef struct {
     jb_process *process;
 } jb_command;
 jb_error jb_execute(const jb_command *command);
+/* Optional output in a private directory owned by the caller. With a
+ * supplied path, the caller removes even a partial compiler output. */
+jb_error jb_compile_to(jb_language language, const char *source, const char *output,
+                       jb_compilation *result);
 #endif

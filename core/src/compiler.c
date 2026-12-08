@@ -32,7 +32,8 @@ jb_error jb_dispose_program(jb_compilation *result)
     return JB_OK;
 }
 
-jb_error jb_compile(jb_language language, const char *source, jb_compilation *result)
+jb_error jb_compile_to(jb_language language, const char *source, const char *output,
+                       jb_compilation *result)
 {
     if (!result) return JB_INVALID;
     *result = (jb_compilation){0};
@@ -48,13 +49,18 @@ jb_error jb_compile(jb_language language, const char *source, jb_compilation *re
     }
     if (!S_ISREG(st.st_mode) || st.st_size > JB_SOURCE_MAX) return JB_INVALID;
 
-    char dir[sizeof(workspace)];
-    memcpy(dir, workspace, sizeof(dir));
-    if (!mkdtemp(dir)) {
-        result->process.os_error = errno;
-        return JB_SYSTEM;
+    if (output) {
+        if (output[0] != '/' || strnlen(output, JB_PATH_MAX) == JB_PATH_MAX) return JB_INVALID;
+        strcpy(result->program, output);
+    } else {
+        char dir[sizeof(workspace)];
+        memcpy(dir, workspace, sizeof(dir));
+        if (!mkdtemp(dir)) {
+            result->process.os_error = errno;
+            return JB_SYSTEM;
+        }
+        snprintf(result->program, sizeof(result->program), "%s%s", dir, suffix);
     }
-    snprintf(result->program, sizeof(result->program), "%s%s", dir, suffix);
     char *argv[] = {language == JB_C ? "gcc" : "g++",
                     language == JB_C ? "-std=c17" : "-std=c++17",
                     "-x", language == JB_C ? "c" : "c++",
@@ -64,7 +70,13 @@ jb_error jb_compile(jb_language language, const char *source, jb_compilation *re
     jb_error status = jb_execute(&command);
     if (status != JB_OK || !WIFEXITED(result->process.wait_status) ||
         WEXITSTATUS(result->process.wait_status) != 0) {
-        if (jb_dispose_program(result) != JB_OK) return JB_SYSTEM;
+        if (output) result->program[0] = '\0';
+        else if (jb_dispose_program(result) != JB_OK) return JB_SYSTEM;
     }
     return status;
+}
+
+jb_error jb_compile(jb_language language, const char *source, jb_compilation *result)
+{
+    return jb_compile_to(language, source, NULL, result);
 }
