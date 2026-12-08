@@ -3,7 +3,9 @@ import argparse
 import contextlib
 import os
 from pathlib import Path
+import re
 import select
+import shutil
 import signal
 import socket
 import struct
@@ -32,18 +34,25 @@ def check_logs(directory, pids):
         data = log.read_text()
         # A worker inherits the parent's reachable FIFO/pool allocations across fork.
         assert "ERROR SUMMARY: 0 errors" in data, data
+        descriptors = re.search(r"FILE DESCRIPTORS: (\d+) open \(3 (?:std|inherited)\) at exit\.", data)
+        assert descriptors, data
+        # Valgrind 3.22 can list its own --log-file as an inherited FD.
+        # Check the exact path and provenance of every descriptor beyond stdio.
+        extra = re.findall(r"Open file descriptor (\d+): ([^\n]+)\n==\d+==\s+<inherited from parent>", data)
+        assert int(descriptors[1]) == 3 + len(extra), data
+        assert all(int(fd) > 2 and Path(path) in (logs[0], log) for fd, path in extra), data
         assert "definitely lost: 0 bytes" in data or "All heap blocks were freed" in data, data
         print(log.name, *(line.split("== ", 1)[-1].strip() for line in data.splitlines()
-                          if any(x in line for x in ("ERROR SUMMARY", "definitely lost:", "still reachable:", "All heap blocks"))))
+                          if any(x in line for x in ("FILE DESCRIPTORS", "ERROR SUMMARY", "definitely lost:", "still reachable:", "All heap blocks"))))
 
 
 @contextlib.contextmanager
-def server(fixtures=ROOT / "examples", *, failure=False):
+def server(fixtures=ROOT / "examples", *, failure=False, env=None):
     with tempfile.TemporaryDirectory(prefix="judgebox-vg-") as directory:
         prefix = ["valgrind", "--trace-children=no", "--child-silent-after-fork=no",
                   "--leak-check=full", "--errors-for-leak-kinds=definite,indirect,possible",
-                  "--error-exitcode=98", f"--log-file={directory}/vg.%p"] if MEMCHECK else []
-        with subprocess.Popen([*prefix, DAEMON, fixtures], stdout=subprocess.PIPE, text=True) as proc:
+                  "--track-fds=yes", "--error-exitcode=98", f"--log-file={directory}/vg.%p"] if MEMCHECK else []
+        with subprocess.Popen([*prefix, DAEMON, fixtures], stdout=subprocess.PIPE, text=True, env=env) as proc:
             path = None
             workers = []
             try:
@@ -134,6 +143,38 @@ def queue_test(path, workers):
     print("PASS two simultaneous worker children, four waiting jobs, duplicate and overflow responses, six IDs")
 
 
+def interrupted_compilation():
+    # A FIFO included by the real compiler holds its preprocessor in place.
+    # This makes worker death reproducible after GCC has allocated scratch space.
+    with tempfile.TemporaryDirectory(prefix="judgebox-compile-test-") as directory:
+        fifo = Path(directory) / "header"
+        os.mkfifo(fifo)
+        wrapper = Path(directory) / "gcc"
+        wrapper.write_text('#!/bin/sh\nexec "$REAL_GCC" -include "$TEST_HEADER" "$@"\n')
+        wrapper.chmod(0o700)
+        env = dict(os.environ, REAL_GCC=shutil.which("gcc"), TEST_HEADER=str(fifo),
+                   PATH=directory + os.pathsep + os.environ["PATH"])
+        with server(failure=True, env=env) as (proc, path, workers):
+            runtime = Path(path).parent
+            scratch = runtime / "build"
+            with submit(path, 82) as pending:
+                deadline = time.monotonic() + 5
+                while True:
+                    active = [(worker, gcc, helper) for worker in workers
+                              for gcc in children(worker) for helper in children(gcc)]
+                    if active and any(scratch.iterdir()):
+                        break
+                    assert time.monotonic() < deadline, "GCC did not reach compilation"
+                    time.sleep(.01)
+                worker, gcc, helper = active[0]
+                os.kill(worker, signal.SIGKILL)
+                assert result(pending, 82)[:3] == (7, b"", b"worker unavailable\n")
+                assert proc.wait(timeout=5) == 1
+        assert not runtime.exists(), runtime
+        assert all(not Path(f"/proc/{pid}").exists() for pid in (gcc, helper))
+    print("PASS worker killed during real GCC compilation: job ID, child reaping and scratch cleanup")
+
+
 def main(demo):
     print("Testing real teammate modules", flush=True)
     with server() as (proc, path, workers):
@@ -183,6 +224,7 @@ def main(demo):
             if name == "compile":
                 cli(path, "cpp", "", 51, "Internal Error")  # No registered source on disk.
     if not demo and not MEMCHECK:
+        interrupted_compilation()
         # Hold workers before execution so admission and shutdown are observable.
         with server() as (proc, path, workers), contextlib.ExitStack() as stack:
             with contextlib.ExitStack() as paused:

@@ -1,6 +1,6 @@
 # Sprint 1 requirement tracker
 
-No teacher handbook or official Sprint 1 handout was present in the workspace. All rows below are provisional requirements from the project lead. Attach the official document and reconcile each row, including any course-specific review or disclosure rules, under issue 14. Status reflects this foundation branch. Feature PRs supply implementation and Linux evidence.
+No teacher handbook or official Sprint 1 handout was present in the workspace. All rows below are provisional requirements from the project lead. Attach the official document and reconcile each row, including any course-specific review or disclosure rules, under issue 14. The table records the original foundation plan. The December 9 candidate and board assessment follows it.
 
 | Requirement / issue | Assigned member | Implementation files | Acceptance criteria | Testing procedure | Foundation status |
 | --- | --- | --- | --- | --- | --- |
@@ -19,9 +19,4 @@ No teacher handbook or official Sprint 1 handout was present in the workspace. A
 | [Integrate Linux build and all owner suites](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/13) | Shujaan | Makefile, .github/workflows/ci.yml, docs/testing.md | Clean checkout builds and every integrated suite fails CI on regression. | Run make clean, make, make test and inspect a Linux Actions run. | Bootstrap CI provided, full integration pending |
 | [Check Sprint 1 evidence against the handbook](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/14) | Abdullah | docs/requirements.md, docs/ai-usage.md, docs/sprint-1.md | Every official item has an owner, test and evidence or a recorded gap. | Compare handbook items to tracker and actual PR/CI runs. | Blocked on handbook |
 
-| Additional project requirement | Owner | File or location | Acceptance and verification | Status |
-| --- | --- | --- | --- | --- |
-| Four independent contributions | All members | GitHub history and PRs | Verify authenticated authors and substantive reviewed diffs | Pending |
-| Private repository and collaboration | Abdullah | Repository settings | Verify private visibility, invites and accepted access in GitHub | Private repository created, teammate accounts pending |
-| AI-assisted development evidence | All members | docs/ai-usage.md | Record prompts, checks, limitations and human review under the actual course rules | Initial disclosure drafted |
-| Team handoff | Abdullah | docs/member-guides/ | Open four Word guides and match ownership, branch and issue links | Guides prepared |
+The December 9 technical review verified #1–13 against the assembled backend and #17–19 against the prototype browser suite. Issue #11 names TCP. The delivered transport uses private AF_UNIX streams and passes the framing criteria. Confirm the course transport requirement under #14. All 17 milestone issues have assignees, estimates and acceptance criteria. Sixteen are In Review and #14 is In Progress. The repository is public under Abdullah’s personal account. The private board, independent contribution requirement, instructor access and team process records require course or human confirmation. [Issue-by-issue board snapshot](evidence/sprint-1/project.md) · [Release assessment and transcripts](evidence/sprint-1/release-review.md)

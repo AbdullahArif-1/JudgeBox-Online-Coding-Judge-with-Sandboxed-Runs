@@ -1,6 +1,8 @@
 # Sprint 1 evidence for the LMS report
 
 **JudgeBox, P2 · CC323L · University of Management and Technology, Lahore**
+Current results, main SHA, approval gates and the Word-submission evidence inventory are in the [9 December release review](release-review.md). The following is the historical 8 December rehearsal.
+
 Prepared 8 December 2026 for Abdullah and instructor Haroon Waheed. The records concern a feature candidate assembled from four working branches. Main was at `da8d61e` when the modules were tested.
 
 ## Authorship, history and review

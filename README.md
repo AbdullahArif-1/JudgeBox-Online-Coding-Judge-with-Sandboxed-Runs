@@ -17,21 +17,26 @@ A judge needs to distinguish a compiler diagnostic, a program's stderr, its term
 | Schedule work | Mobeen Ahsan | bounded FIFO, process pool, synchronization and cleanup |
 | Receive and return jobs | Abdullah, covering Shujaan's assignment | private AF_UNIX streams, partial I/O, client/server and build integration |
 
-The tested cross-branch path is client → server → queue → worker → compiler → runner → verdict → response. See the [architecture diagram](docs/architecture.md) and [public interface reference](docs/interfaces.md).
+The terminal path is client → server → queue → worker → compiler → runner → verdict → response. See the [architecture diagram](docs/architecture.md) and [public interface reference](docs/interfaces.md).
 
 ## Install, build and test
 
-On Ubuntu or Ubuntu in WSL, install Git and the toolchain with `sudo apt install git build-essential coreutils`. Open a Linux terminal, then run:
+Use an ordinary Linux account on Ubuntu 24.04 or newer, including WSL2. During review, the integrated backend is on the engine PR branch.
 
 ```sh
-git clone https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
+sudo apt install git build-essential coreutils python3 procps psmisc valgrind
+git clone --branch feat/abdullah-compiler-runner https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
 cd JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs
-git switch feat/11-13-socket-client
+make clean
 make
 make test
+make demo
+make memcheck
 ```
 
-The standalone feature build checks the header and socket protocol. To build the real daemon on this stacked branch, use the three pinned source checkouts in the [native and Docker demo guide](docs/sprint-demo.md). The same guide covers the complete test suite and eight-minute presentation.
+Docker Engine with the Compose plugin can run the same suite from this checkout. Use `docker compose build core-dev` followed by `docker compose run --rm -T core-dev bash -ec 'make clean && make test && make demo && make memcheck'`. The [presentation guide](docs/sprint-demo.md) includes manual CLI requests and process inspection.
+
+The website lives on the separate `feat/frontend-sprint-1` review branch. In its checkout, use `cd frontend`, `npm ci` and `npm run dev -- --port 5173 --strictPort`, then open http://127.0.0.1:5173. Website verdicts and worker measurements are simulated. [Website setup and tests](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/feat/frontend-sprint-1/docs/website.md)
 
 ## Repository map and Sprint 1 progress
 
@@ -43,6 +48,6 @@ The standalone feature build checks the header and socket protocol. To build the
 | docs | Architecture, interfaces, Sprint 1 scope, requirement tracker, testing and AI usage |
 | .github | Linux CI, issue template and pull request template |
 
-The repository is public. The socket feature has been tested against the open compiler/runner, limits/verdict and queue/worker PRs. The candidate runs trusted local fixtures without descendants. Its resource limits do not provide isolation for arbitrary programs. See the [LMS evidence and readiness report](docs/evidence/sprint-1/README.md).
+The public repository contains a trusted-fixture demonstration. Compilers may spawn helpers. The registered execution fixtures must terminate without spawning descendants. The terminal protocol returns bounded output and a verdict for each job ID. Address-space enforcement alone cannot establish a Memory Limit Exceeded verdict. See the [LMS evidence](docs/evidence/sprint-1/README.md).
 
 The [requirements tracker](docs/requirements.md) uses the lead's provisional requirements until the teacher handbook is available. See the [backlog](docs/backlog.md), [test procedures](docs/testing.md), [AI disclosure](docs/ai-usage.md) and [contribution workflow](docs/team-workflow.md). Changes use owner branches, Linux verification and teammate review.
