@@ -2,17 +2,14 @@
 
 Use Bash on x86-64 Linux with procfs, GCC/G++, Make, Python 3, coreutils, psmisc and Valgrind. Build and fetch dependencies before the presentation. All program sources are controlled local fixtures. Use an ordinary Linux user.
 
-## Prepare the pinned cross-branch checkout
+## Prepare the integrated backend candidate
 
-The socket PR targets the foundation. The owner commits below were tested together while their PRs remained open. From a new clone run the following once. In an integrated checkout containing all six owner modules, omit the worktrees and environment exports.
+From a fresh Linux checkout on the engine PR branch, all owner modules build together. The clean-checkout transcripts record their exact source SHA. [Candidate evidence](evidence/sprint-1/release-review.md)
 
 ```bash
-git switch feat/11-13-socket-client
-git fetch origin
-git worktree add --detach ../judgebox-engine c51cd306f726b2bc9978a8921d095e5d5be27042
-git worktree add --detach ../judgebox-policy 34ec089b51825f7e77157db7aae0865010cfa42c
-git worktree add --detach ../judgebox-pool 8d555caaa004f173f1b38de6e3fdf66e6c7a7a52
-export ENGINE_DIR=../judgebox-engine POLICY_DIR=../judgebox-policy POOL_DIR=../judgebox-pool
+git clone --branch feat/abdullah-compiler-runner https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
+cd JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs
+git rev-parse HEAD
 ```
 
 ## Eight-minute sequence
@@ -51,17 +48,16 @@ make clean && make
 make demo
 make test
 make memcheck
-gh run list --branch feat/11-13-socket-client --workflow ci.yml --limit 3
+gh run list --branch feat/abdullah-compiler-runner --workflow ci.yml --limit 3
 ```
 
 The demo starts a fresh daemon for each operator-selected fixture directory and prints real compiler diagnostics, verdicts and process trees. Input for Accepted is exactly nine bytes, including the final newline. The wrong-program fixture emits a different string. The timeout fixture sleeps for two seconds under a 500 ms wall limit. Linux tests additionally drive output overflow, missing source, duplicate IDs, a full queue and worker loss. A completed compile/execute path logs wall milliseconds, CPU microseconds and peak RSS in KiB to daemon stderr. A v1 client receives the verdict and captured streams.
 
 ## Docker Compose
 
-The image provides the Linux toolchain and Valgrind. The development service runs as UID 1000 with a read-only source mount, a temporary writable build directory, all capabilities dropped and networking disabled at runtime. Set the three path variables for this pre-merge checkout. An integrated checkout can use their defaults.
+The image provides the Linux toolchain and Valgrind. The development service runs as UID 1000 with a read-only source mount, a temporary writable build directory, all capabilities dropped and networking disabled at runtime. The integrated checkout supplies every module through the default mounts.
 
 ```bash
-export JUDGEBOX_ENGINE_DIR=../judgebox-engine JUDGEBOX_POLICY_DIR=../judgebox-policy JUDGEBOX_POOL_DIR=../judgebox-pool
 docker compose build core-dev
 docker compose run --rm -T core-dev bash -ec 'make clean && make test && make demo && make memcheck'
 ```
