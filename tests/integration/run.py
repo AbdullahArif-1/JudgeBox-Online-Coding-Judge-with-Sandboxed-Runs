@@ -34,7 +34,13 @@ def check_logs(directory, pids):
         data = log.read_text()
         # A worker inherits the parent's reachable FIFO/pool allocations across fork.
         assert "ERROR SUMMARY: 0 errors" in data, data
-        assert re.search(r"FILE DESCRIPTORS: 3 open \(3 (?:std|inherited)\) at exit\.", data), data
+        descriptors = re.search(r"FILE DESCRIPTORS: (\d+) open \(3 (?:std|inherited)\) at exit\.", data)
+        assert descriptors, data
+        # Valgrind 3.22 can list its own --log-file as an inherited FD.
+        # Check the exact path and provenance of every descriptor beyond stdio.
+        extra = re.findall(r"Open file descriptor (\d+): ([^\n]+)\n==\d+==\s+<inherited from parent>", data)
+        assert int(descriptors[1]) == 3 + len(extra), data
+        assert all(int(fd) > 2 and Path(path) in (logs[0], log) for fd, path in extra), data
         assert "definitely lost: 0 bytes" in data or "All heap blocks were freed" in data, data
         print(log.name, *(line.split("== ", 1)[-1].strip() for line in data.splitlines()
                           if any(x in line for x in ("FILE DESCRIPTORS", "ERROR SUMMARY", "definitely lost:", "still reachable:", "All heap blocks"))))
