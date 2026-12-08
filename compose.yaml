@@ -1,0 +1,19 @@
+services:
+  core-dev:
+    build: .
+    working_dir: /work
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    volumes:
+      - .:/work:ro
+      - ${JUDGEBOX_ENGINE_DIR:-.}:/deps/engine:ro
+      - ${JUDGEBOX_POLICY_DIR:-.}:/deps/policy:ro
+      - ${JUDGEBOX_POOL_DIR:-.}:/deps/pool:ro
+    tmpfs:
+      - /work/build:exec,uid=1000,gid=1000,mode=0755
+    environment:
+      ENGINE_DIR: /deps/engine
+      POLICY_DIR: /deps/policy
+      POOL_DIR: /deps/pool

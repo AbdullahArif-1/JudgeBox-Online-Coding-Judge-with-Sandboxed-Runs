@@ -18,3 +18,24 @@ The [milestone](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-w
 | [#12](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/12) | Shujaan | Connect terminal client, server and workers |
 | [#13](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/13) | Shujaan | Integrate Linux build and all owner suites |
 | [#14](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/issues/14) | Abdullah | Check Sprint 1 evidence against the handbook |
+
+## Student-facing stories and proposed estimates
+
+These estimates were drafted during the handoff for planning review. They have not been ratified by the team or entered on a verified Projects board. Each issue above carries its acceptance and test procedure.
+
+| Issue | Story | Proposed points |
+| --- | --- | ---: |
+| 1 | As a module author, I can build against one shared job and result contract. | 2 |
+| 2 | As a student, I can compile a reviewed C or C++ example and read compiler diagnostics. | 3 |
+| 3 | As a student, I can supply binary input and inspect separate bounded output streams. | 5 |
+| 4 | As a maintainer, I can exercise process failures and check that children are reaped. | 3 |
+| 5 | As an operator, I can cap CPU seconds and address space in each execution child. | 3 |
+| 6 | As an operator, I can terminate a slow run and inspect its measured resource use. | 3 |
+| 7 | As a student, I can distinguish compile, runtime, output, timeout and answer failures. | 3 |
+| 8 | As an operator, I can queue a bounded number of submissions in arrival order. | 3 |
+| 9 | As a student, I can receive the result of my own job while other jobs run. | 5 |
+| 10 | As an operator, I can stop the worker pool and account for failed jobs. | 5 |
+| 11 | As a client author, I can exchange a versioned frame and detect malformed messages. | 3 |
+| 12 | As a student, I can submit a trusted fixture from the terminal and receive its real verdict. | 5 |
+| 13 | As a reviewer, I can reproduce the Linux build and have failed suites fail CI. | 3 |
+| 14 | As the project leader, I can link each rubric criterion to evidence or an outstanding requirement. | 2 |
