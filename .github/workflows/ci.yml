@@ -1,0 +1,65 @@
+name: Linux build and tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          uname -srm
+          gcc --version
+          g++ --version
+          make --version
+      - run: make clean
+      - run: make
+      - run: make test
+      - name: Detect owner modules in this checkout
+        id: modules
+        run: |
+          if [[ -f core/src/compiler.c && -f core/src/limits.c && -f core/src/worker.c ]]; then
+            echo 'ready=yes' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/heads/main || "${GITHUB_BASE_REF:-}" == main ]]; then
+            echo "The main integration check requires all module sources in the candidate tree." >&2
+            exit 1
+          fi
+      - name: Stage PR 16 engine for cross-branch verification
+        if: steps.modules.outputs.ready != 'yes'
+        uses: actions/checkout@v4
+        with:
+          ref: c51cd306f726b2bc9978a8921d095e5d5be27042
+          path: .deps/engine
+          persist-credentials: false
+      - name: Stage PR 20 resource policy
+        if: steps.modules.outputs.ready != 'yes'
+        uses: actions/checkout@v4
+        with:
+          ref: 34ec089b51825f7e77157db7aae0865010cfa42c
+          path: .deps/policy
+          persist-credentials: false
+      - name: Stage PR 21 scheduler
+        if: steps.modules.outputs.ready != 'yes'
+        uses: actions/checkout@v4
+        with:
+          ref: 8d555caaa004f173f1b38de6e3fdf66e6c7a7a52
+          path: .deps/pool
+          persist-credentials: false
+      - name: Select pinned dependencies
+        if: steps.modules.outputs.ready != 'yes'
+        run: |
+          for entry in ENGINE:engine:compiler POLICY:policy:limits POOL:pool:worker; do
+            IFS=: read -r owner checkout module <<< "$entry"
+            dir=.deps/$checkout
+            if [[ -f "core/src/$module.c" ]]; then dir=.; fi
+            echo "${owner}_DIR=$dir" >> "$GITHUB_ENV"
+            echo "JUDGEBOX_${owner}_DIR=$dir" >> "$GITHUB_ENV"
+          done
+      - name: Build and exercise all owner suites and the socket pipeline
+        run: make test-system
+      - name: Build the Ubuntu core-dev toolchain
+        run: docker compose build core-dev
+      - name: Verify the unprivileged service, heap, descriptors and process cleanup
+        run: docker compose run --rm -T core-dev bash -ec 'make test-system && make memcheck'

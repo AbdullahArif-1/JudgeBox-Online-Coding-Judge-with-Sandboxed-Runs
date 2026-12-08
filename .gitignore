@@ -1,0 +1,9 @@
+/build/
+*.o
+*.core
+core.[0-9]*
+.env
+.env.*
+*.pem
+*.key
+~$*
