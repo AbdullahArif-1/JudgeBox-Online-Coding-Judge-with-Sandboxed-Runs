@@ -59,10 +59,7 @@ jobs:
           done
       - name: Build and exercise all owner suites and the socket pipeline
         run: make test-system
-      - name: Verify heap, descriptor and process cleanup
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y valgrind
-          make memcheck
-      - name: Verify unprivileged core-dev service
-        run: docker compose run --build --rm -T core-dev make test-system
+      - name: Build the Ubuntu core-dev toolchain
+        run: docker compose build core-dev
+      - name: Verify the unprivileged service, heap, descriptors and process cleanup
+        run: docker compose run --rm -T core-dev bash -ec 'make test-system && make memcheck'
