@@ -46,7 +46,7 @@ export type FailureCode =
 export type Outcome =
   | {
       status: "completed";
-      verdict: Verdict;
+      verdict: Exclude<Verdict, "Internal Error">;
       stdout: string;
       stderr: string;
       stdoutTruncated: boolean;

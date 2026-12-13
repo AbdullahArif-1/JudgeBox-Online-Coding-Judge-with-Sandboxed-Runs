@@ -53,11 +53,24 @@ Login trims and lowercases email and compares the password verbatim using bcrypt
 
 ## Private execution
 
+### Seed and browser handoff for review
+
+The proposed seeded exercise is Echo. Use its database-generated problem ID throughout the API. Obtain that ID from the catalogue. The private success-case stdin is the nine bytes `4a 75 64 67 65 42 6f 78 0a`. Zain seeds the mappings below, Mobeen validates submitted source against them, and Shujaan can load the same source text into Monaco. Source includes the final LF. Verify both blobs against the reviewed v0.1 revision before enabling the demo. A digest mismatch disables the affected mapping until the team reconciles the fixture revision.
+
+| Language | v1 fixture ID | Candidate v0.1 source | SHA-256 of Git blob contents |
+| --- | --- | --- | --- |
+| c | 1 | [examples/echo.c](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/4542f90413de7ee75164239b448a904825b3d3e3/examples/echo.c) | `2f5c4d9f6487f4caeca18b0126b2f0fc8f62beb20b8101247aebe85d5a80cf80` |
+| cpp | 2 | [examples/echo.cpp](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/4542f90413de7ee75164239b448a904825b3d3e3/examples/echo.cpp) | `ebf042e9cedff4bcfb50320aaa3a9a3ebac33c91304f6c218ffa461a4004e1f6` |
+
+### Dispatch and recovery
+
 Only a private local demo is supported. The API and daemon must use the same reviewed fixture revision. Validate the exact UTF-8 bytes of source (maximum 65536) against the registered digest for the seeded problem. Match c to fixture 1 and cpp to fixture 2. Use private server-provided stdin (at most 32768 bytes). The daemon owns its source paths, expected bytes and limits. Reject extra browser fields including owner, job ID, stdin, expected output and limits. Never execute browser-supplied files.
 
 Use the committed submission ID unchanged as the AF_UNIX job ID. Send JBOX/v1/kind 1, uint16 fixture ID, uint32 job ID, uint32 input length in network order, then input. Check magic, version, kind 2, verdict, reserved flags, matching job ID and each stream length (at most 4096). Handle partial reads/writes, EOF and deadlines. V1 carries no execution timing or memory metrics. [Candidate v1 protocol](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/4542f90413de7ee75164239b448a904825b3d3e3/docs/interfaces.md)
 
 Wire verdicts 0 through 7 are Accepted, Wrong Answer, Compilation Error, Runtime Error, Time Limit Exceeded, reserved Memory Limit Exceeded, Output Limit Exceeded and Internal Error. Reject value 5 as unsupported by the demonstrated policy. A genuine program time limit is a completed verdict (201). A bridge read deadline is a failed attempt (504). Persist failure on explicit queue saturation (429), duplicate ID or malformed replies (503), daemon outage (503) and infrastructure errors (5xx). The v1 Internal Error with the explicit queue-full reason is an admission failure. Never turn an infrastructure response into a successful grade. Include the owner-readable record URL as Location on failed POST when the ID exists. If final persistence fails, the original pending record survives. Reconcile abandoned pending attempts to failed after confirming their handler has stopped. Never replay execution automatically.
+
+The v1 CLI allows 60 seconds for the result. Use that as the proposed bridge response deadline, independent of the daemon's 500 ms program wall limit. Decode admission failures only after validating the entire frame and matching the job ID. With wire verdict 7, the exact bounded stderr `queue full\n` maps to CAPACITY_REACHED/429. An unrecognized internal-error reason, `duplicate job ID\n` or `worker unavailable\n` maps to SERVICE_UNAVAILABLE/503 with a failed record. Ordinary graded-program stderr cannot select an HTTP status. A failed response exposes only the shared error envelope and, for an allocated ID, the owner-readable Location header.
 
 ## Frontend and acceptance
 
