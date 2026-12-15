@@ -6,6 +6,9 @@ export function openDatabase(connectionString = process.env.DATABASE_URL) {
     connectionString,
     max: 8,
     connectionTimeoutMillis: 5000,
+    // Bound work on the server first. A broken connection may lose its reply.
+    statement_timeout: 10000,
+    query_timeout: 15000,
   });
   pool.on("error", () =>
     console.error("An idle JudgeBox database connection closed."),

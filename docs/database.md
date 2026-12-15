@@ -42,6 +42,20 @@ const pool = openDatabase();
 const repositories = createPostgresRepositories(pool);
 ```
 
+Use the schema owner for migrations and seeding. Use a separate non-owner role
+for the HTTP process. It needs schema usage, SELECT on the four application
+tables, INSERT on submissions (user_id, problem_id, language, source_sha256)
+and UPDATE on submissions (status, verdict, error_code, stdout, stderr,
+stdout_truncated, stderr_truncated, finished_at). It needs no schema creation,
+DELETE, migration ledger access or superuser privileges.
+
+The pool allows five seconds to connect. Its default PostgreSQL statement
+timeout is ten seconds and the driver waits up to fifteen seconds for a query
+response. These bounds also apply to migration and seed statements. A database
+login failure, missing database, lock timeout or canceled query is a service
+outage (503). A lost response can follow a committed write. Inspect the stored
+row before reconciliation and never replay execution automatically.
+
 ## Verification
 
 Set `TEST_DATABASE_URL` to a disposable PostgreSQL database. The suite creates and drops its own random schema. It needs permission to create schemas. It generates its own demo password and leaves existing application tables alone.
