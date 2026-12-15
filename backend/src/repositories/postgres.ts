@@ -57,6 +57,10 @@ function unavailable(err: unknown) {
   if (!(err instanceof Error)) return false;
   const code = "code" in err ? String(err.code) : "";
   return (
+    // Database login, missing database, lock timeout or canceled statement.
+    // User authentication and data constraint errors are separate concerns.
+    ["28000", "28P01", "3D000", "55P03", "57014"].includes(code) ||
+    err.message === "Query read timeout" ||
     /^(08|53|57P0[123]$|ECONN|EHOST|ENET|ENOTFOUND$|EAI_AGAIN$|EPIPE$|ETIMEDOUT$)/.test(
       code,
     ) ||

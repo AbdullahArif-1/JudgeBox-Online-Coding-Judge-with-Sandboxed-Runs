@@ -204,6 +204,32 @@ test("invalid verdict, outcome and oversized captures leave the attempt pending"
   });
 });
 
+test("lock and statement timeouts surface as unavailability and release clients", async () => {
+  const blocker = await pool.connect();
+  const reader = await pool.connect();
+  try {
+    const bounded = createPostgresRepositories(reader);
+    const { rows } = await reader.query("SHOW statement_timeout");
+    assert.notEqual(rows[0].statement_timeout, "0");
+    await blocker.query("BEGIN");
+    await blocker.query("LOCK TABLE problems IN ACCESS EXCLUSIVE MODE");
+    await reader.query("SET lock_timeout = '100ms'");
+    await assert.rejects(bounded.listProblems(), {
+      code: "SERVICE_UNAVAILABLE",
+    });
+    await reader.query("SET lock_timeout = 0");
+    await reader.query("SET statement_timeout = '150ms'");
+    await assert.rejects(bounded.listProblems(), {
+      code: "SERVICE_UNAVAILABLE",
+    });
+    await blocker.query("ROLLBACK");
+    assert.deepEqual(await bounded.listProblems(), [problem]);
+  } finally {
+    reader.release(true);
+    blocker.release(true);
+  }
+});
+
 test("last uint32 job ID is exact and exhaustion never recycles it", async () => {
   await pool.query(
     "SELECT setval(pg_get_serial_sequence('submissions','id'), 4294967294, true)",
