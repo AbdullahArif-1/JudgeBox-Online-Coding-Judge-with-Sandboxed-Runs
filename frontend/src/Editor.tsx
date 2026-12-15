@@ -9,7 +9,8 @@ export default function Editor({initial,dark,language,change,run,submit}:{initia
  useEffect(()=>{
   if(!host.current)return
   const props=first.current
-  const editor=monaco.editor.create(host.current,{value:props.initial,language:props.language==='C'?'c':'cpp',theme:props.dark?'vs-dark':'vs',automaticLayout:true,minimap:{enabled:false},fontFamily:'JetBrains Mono Variable, monospace',fontSize:14,lineHeight:23,padding:{top:14},scrollBeyondLastLine:false,lineNumbersMinChars:3,overviewRulerLanes:0,accessibilitySupport:'on',ariaLabel:'Solution source editor',tabSize:4,tabFocusMode:true,wordWrap:'on'})
+  // Avoid a rejected word-highlight request when switching views immediately after typing.
+  const editor=monaco.editor.create(host.current,{value:props.initial,language:props.language==='C'?'c':'cpp',theme:props.dark?'vs-dark':'vs',automaticLayout:true,occurrencesHighlight:'off',minimap:{enabled:false},fontFamily:'JetBrains Mono Variable, monospace',fontSize:14,lineHeight:23,padding:{top:14},scrollBeyondLastLine:false,lineNumbersMinChars:3,overviewRulerLanes:0,accessibilitySupport:'on',ariaLabel:'Solution source editor',tabSize:4,tabFocusMode:true,wordWrap:'on'})
   const change=editor.onDidChangeModelContent(()=>callbacks.current.change(editor.getValue()))
   editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter,()=>callbacks.current.run())
   editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyMod.Shift|monaco.KeyCode.Enter,()=>callbacks.current.submit())
