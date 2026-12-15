@@ -1,0 +1,289 @@
++ make clean
++ make
+mkdir -p build
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g tests/contracts.c -o build/contracts
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g core/src/client.c core/src/socket.c -o build/judge-client
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g -c core/src/server.c -o build/server.o
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g -c core/src/main.c -o build/main.o
+cmp core/include/judge.h ../judgebox-engine/core/include/judge.h
+cmp core/include/judge.h ../judgebox-policy/core/include/judge.h
+cmp core/include/judge.h ../judgebox-pool/core/include/judge.h
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g core/src/server.c core/src/main.c core/src/socket.c ../judgebox-engine/core/src/compiler.c ../judgebox-engine/core/src/runner.c ../judgebox-policy/core/src/limits.c ../judgebox-policy/core/src/verdict.c ../judgebox-pool/core/src/queue.c ../judgebox-pool/core/src/worker.c -o build/judged -pthread
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g ../judgebox-engine/tests/compiler_runner/demo.c ../judgebox-engine/core/src/compiler.c ../judgebox-engine/core/src/runner.c -o build/engine-demo
++ set -eu
+++ mktemp
++ info=/tmp/tmp.EDpna17426
++ daemon=754
++ ./build/judged
++ trap 'kill -TERM "$daemon" 2>/dev/null || :; wait "$daemon" 2>/dev/null || :; rm -f "$info"' EXIT
++ for i in {1..100}
++ test -s /tmp/tmp.EDpna17426
++ sleep .05
++ for i in {1..100}
++ test -s /tmp/tmp.EDpna17426
++ break
+++ cat /tmp/tmp.EDpna17426
++ sock=/tmp/judgebox-run-JEBzoY/judge.sock
++ test -S /tmp/judgebox-run-JEBzoY/judge.sock
+++ dirname /tmp/judgebox-run-JEBzoY/judge.sock
++ stat -c '%a %F %n' /tmp/judgebox-run-JEBzoY /tmp/judgebox-run-JEBzoY/judge.sock
+700 directory /tmp/judgebox-run-JEBzoY
+700 socket /tmp/judgebox-run-JEBzoY/judge.sock
++ ./build/judge-client /tmp/judgebox-run-JEBzoY/judge.sock c $'JudgeBox\n' 501
+job=501 wall_ms=1 user_us=0 system_us=495 max_rss_kib=1572
+Job 501 | Accepted
+JudgeBox
++ ./build/judge-client /tmp/judgebox-run-JEBzoY/judge.sock cpp $'JudgeBox\n' 502
+job=502 wall_ms=1 user_us=72 system_us=0 max_rss_kib=3924
+Job 502 | Accepted
+JudgeBox
++ ps -o pid,ppid,stat,comm --ppid 754 -p 754
+    PID    PPID STAT COMMAND
+    754     752 S+   judged
+    756     754 S    judged
+    757     754 S    judged
++ pstree -p 754
+judged(754)-+-judged(756)
+            `-judged(757)
++ kill -TERM 754
++ wait 754
++ test '!' -e /tmp/judgebox-run-JEBzoY/judge.sock
++ trap - EXIT
++ rm -f /tmp/tmp.EDpna17426
++ make demo
+cmp core/include/judge.h ../judgebox-engine/core/include/judge.h
+cmp core/include/judge.h ../judgebox-policy/core/include/judge.h
+cmp core/include/judge.h ../judgebox-pool/core/include/judge.h
+timeout -k 3 90 python3 tests/integration/run.py --demo
+Testing real teammate modules
+job=41 wall_ms=1 user_us=72 system_us=0 max_rss_kib=1572
+job=42 wall_ms=2 user_us=115 system_us=0 max_rss_kib=3928
+    PID    PPID STAT COMMAND
+    783     782 S    judged
+    784     783 S    judged
+    785     783 S    judged
+python3(782)-+-judged(783)-+-judged(784)---gcc(801)---cc1(803)
+             |             `-judged(785)---gcc(802)---cc1(804)
+             `-pstree(805)
+job=100 wall_ms=1 user_us=73 system_us=0 max_rss_kib=1508
+job=101 wall_ms=1 user_us=82 system_us=0 max_rss_kib=1508
+job=102 wall_ms=1 user_us=118 system_us=0 max_rss_kib=1572
+job=103 wall_ms=1 user_us=71 system_us=0 max_rss_kib=1508
+job=104 wall_ms=1 user_us=102 system_us=0 max_rss_kib=1568
+job=105 wall_ms=1 user_us=65 system_us=0 max_rss_kib=1568
+job=326 wall_ms=1 user_us=73 system_us=0 max_rss_kib=1572
+Job 41 | Accepted
+JudgeBox
+Job 42 | Accepted
+JudgeBox
+PASS two simultaneous worker children, four waiting jobs, duplicate and overflow responses, six IDs
+PASS daemon and worker cleanup checked on context exit
+job=50 wall_ms=1 user_us=75 system_us=0 max_rss_kib=1572
+job=50 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=51 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=50 wall_ms=504 user_us=538 system_us=0 max_rss_kib=1440
+job=50 wall_ms=0 user_us=73 system_us=0 max_rss_kib=1444
+Job 50 | Wrong Answer
+incorrect
+Job 50 | Compilation Error
+/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/fixtures/compile/echo.c:1:2: error: #error Deliberate compile failure for the JudgeBox demonstration
+    1 | #error Deliberate compile failure for the JudgeBox demonstration
+      |  ^~~~~
+Job 51 | Internal Error
+Job 50 | Time Limit Exceeded
+Job 50 | Runtime Error
+PASS real socket, process, compiler, policy and verdict pipeline
++ make test
+cmp core/include/judge.h ../judgebox-engine/core/include/judge.h
+cmp core/include/judge.h ../judgebox-policy/core/include/judge.h
+cmp core/include/judge.h ../judgebox-pool/core/include/judge.h
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g tests/protocol/peer.c core/src/socket.c -o build/protocol-peer
+bash tests/protocol/run.sh
+make[1]: Entering directory '/mnt/d/OS lab project/JudgeBox-sockets'
+make[1]: 'build/judge-client' is up to date.
+make[1]: 'build/protocol-peer' is up to date.
+make[1]: Leaving directory '/mnt/d/OS lab project/JudgeBox-sockets'
+PASS server codec: malformed/short requests, fragmented binary input, maximum payload, exact reply
+PASS independent peer: exact client request, fragmented binary response, ID, flags, verdict, bounds, truncation, connection failure
+gcc -Icore/include -D_GNU_SOURCE -std=c17 -Wall -Wextra -Wpedantic -Werror -O2 -g ../judgebox-engine/tests/compiler_runner/test_engine.c ../judgebox-engine/core/src/compiler.c ../judgebox-engine/core/src/runner.c -o build/test-compiler
+cd "../judgebox-engine" && timeout -k 2 90 "/mnt/d/OS lab project/JudgeBox-sockets/build/test-compiler"
+PASS valid C and C++, binary stdin/stdout, exact capture boundary and EOF
+PASS invalid C and C++, bounded merged diagnostics and failed-build cleanup
+PASS separate stderr, exit 7/127, signal, simultaneous oversized streams, early exit
+PASS repeated success/failure, no waitable children, stable FD count and FD inheritance
+PASS policy hooks, deadline after stream closure, signal interruptions and launch errors
+PASS source, language, path, policy and input validation
+PASS final process and descriptor baseline
+bash "../judgebox-pool/tests/queue_workers/run.sh" "../judgebox-engine" "../judgebox-policy"
+PASS FIFO capacity, empty/full, copy and wraparound
+PASS single-worker reuse, binary frames, short I/O and EINTR
+PASS concurrent worker PIDs, fixed capacity and result ordering by readiness
+PASS lost worker, truncated reply, broken send and continuing on a survivor
+PASS worker group cleanup when a helper still holds the IPC socket
+PASS failed startup rollback, FD balance, stopped-worker cleanup and owned reaping
+PASS FIFO through C and C++ workers, compiler, runner, resource hooks and verdict
+bash "../judgebox-policy/tests/limits_verdict/run.sh" --engine-dir "../judgebox-engine"
+limits: uint32 maxima CPU=finite, AS=finite on this rlim_t
+PASS: resource policy and deadline tests (74 checks)
+PASS verdict table: 80 synthetic cases; all 7 supported verdicts
+PASS kernel: zero policy preserves inherited limits
+PASS kernel: child CPU and KiB limits survive exec
+PASS kernel: RLIMIT_AS makes a controlled 128 MiB mapping fail with ENOMEM
+PASS kernel: one-second CPU soft limit delivers SIGXCPU
+PASS kernel: ignored SIGXCPU reaches the two-second hard limit
+PASS kernel: parent limits unchanged and all direct children reaped
+PASS resource suite: 6 groups
+PASS integration: fast success, trailing newline and extra-space comparisons
+PASS integration: embedded NUL and non-ASCII bytes remain length-delimited
+PASS integration: empty stdin and empty expected output
+PASS integration: exact 4096-byte capture boundary
+PASS integration: nonzero exit and signal termination are runtime errors
+PASS integration: stdout and stderr truncation are output-limit evidence
+  CPU evidence: elapsed_ms=1004 user_us=1003546 system_us=0 max_rss_kib=1444
+PASS integration: real CPU enforcement produces a time-limit verdict and microsecond accounting
+  Wall evidence: elapsed_ms=62 outer_ms=62 CPU_us=761
+PASS integration: sleeping child reaches the 60 ms monotonic wall deadline and is reaped
+PASS integration: same sleeping fixture completes with a larger or disabled wall deadline
+PASS integration: handled address-space allocation failure is judged by actual output, without guessing MLE
+PASS integration: runner calls the real limits hook before exec
+  Usage evidence: self=(2569,0,5436) wait4=(2569,447,5436), units=(us,us,KiB)
+PASS integration: wait4 CPU and peak RSS agree with child getrusage in the documented units
+PASS integration: injected child-setup failure is an internal error and skips execution
+PASS integration: real exec failure is an internal error
+PASS integration: real compiler rejection is a compilation error and needs no run result
+PASS integration: compiler workspace cleanup and descriptor/child baselines
+PASS compiler/runner integration suite: 16 groups
+timeout -k 3 120 python3 tests/integration/run.py
+Testing real teammate modules
+job=41 wall_ms=1 user_us=68 system_us=0 max_rss_kib=1568
+job=42 wall_ms=1 user_us=78 system_us=0 max_rss_kib=3928
+    PID    PPID STAT COMMAND
+   1154    1153 S    judged
+   1155    1154 S    judged
+   1156    1154 S    judged
+python3(1153)-+-judged(1154)-+-judged(1155)---gcc(1172)---cc1(1175)
+              |              `-judged(1156)---gcc(1173)---cc1(1174)
+              `-pstree(1176)
+job=100 wall_ms=1 user_us=914 system_us=0 max_rss_kib=1568
+job=101 wall_ms=1 user_us=79 system_us=0 max_rss_kib=1564
+job=102 wall_ms=1 user_us=80 system_us=0 max_rss_kib=1572
+job=103 wall_ms=1 user_us=75 system_us=0 max_rss_kib=1572
+job=104 wall_ms=1 user_us=73 system_us=0 max_rss_kib=1572
+job=105 wall_ms=1 user_us=96 system_us=0 max_rss_kib=1572
+job=321 wall_ms=1 user_us=71 system_us=0 max_rss_kib=1508
+job=322 wall_ms=0 user_us=82 system_us=0 max_rss_kib=1572
+job=324 wall_ms=1 user_us=75 system_us=0 max_rss_kib=1572
+job=325 wall_ms=1 user_us=747 system_us=0 max_rss_kib=1572
+job=326 wall_ms=1 user_us=87 system_us=0 max_rss_kib=1572
+Job 41 | Accepted
+JudgeBox
+Job 42 | Accepted
+JudgeBox
+PASS two simultaneous worker children, four waiting jobs, duplicate and overflow responses, six IDs
+PASS oversized, incomplete and idle clients, disconnect, output limit, FD and child baselines
+FD counts before and after jobs: 9 daemon; [4, 4] workers
+PASS daemon and worker cleanup checked on context exit
+job=50 wall_ms=1 user_us=78 system_us=0 max_rss_kib=1572
+job=50 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=51 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=50 wall_ms=504 user_us=503 system_us=0 max_rss_kib=1444
+job=50 wall_ms=1 user_us=656 system_us=0 max_rss_kib=1444
+job=70 wall_ms=1 user_us=0 system_us=279 max_rss_kib=1572
+job=71 wall_ms=1 user_us=0 system_us=714 max_rss_kib=1508
+job=72 wall_ms=1 user_us=66 system_us=0 max_rss_kib=1572
+judge daemon: No child processes
+Job 50 | Wrong Answer
+incorrect
+Job 50 | Compilation Error
+/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/fixtures/compile/echo.c:1:2: error: #error Deliberate compile failure for the JudgeBox demonstration
+    1 | #error Deliberate compile failure for the JudgeBox demonstration
+      |  ^~~~~
+Job 51 | Internal Error
+Job 50 | Time Limit Exceeded
+Job 50 | Runtime Error
+PASS SIGTERM drains admitted queued and in-flight jobs
+PASS worker death with an admitted job, mapped failure, peer reaping, replacement entry preserved
+PASS real socket, process, compiler, policy and verdict pipeline
+./build/engine-demo c
+Hello from JudgeBox
+Exit 0, stdout 20 bytes, stderr 0 bytes
+./build/engine-demo cpp
+Hello from JudgeBox
+Exit 0, stdout 20 bytes, stderr 0 bytes
+./build/contracts
++ make memcheck
+cmp core/include/judge.h ../judgebox-engine/core/include/judge.h
+cmp core/include/judge.h ../judgebox-policy/core/include/judge.h
+cmp core/include/judge.h ../judgebox-pool/core/include/judge.h
+MEMCHECK=1 timeout -k 3 180 python3 tests/integration/run.py
+Testing real teammate modules
+job=41 wall_ms=8 user_us=0 system_us=5774 max_rss_kib=46568
+job=42 wall_ms=8 user_us=3484 system_us=3484 max_rss_kib=47072
+    PID    PPID STAT COMMAND
+   1325    1324 S    memcheck-amd64-
+   1326    1325 S    memcheck-amd64-
+   1327    1325 S    memcheck-amd64-
+job=321 wall_ms=8 user_us=0 system_us=6265 max_rss_kib=47072
+job=322 wall_ms=8 user_us=0 system_us=6271 max_rss_kib=47076
+job=324 wall_ms=7 user_us=0 system_us=6486 max_rss_kib=47076
+job=325 wall_ms=7 user_us=0 system_us=5752 max_rss_kib=46572
+job=326 wall_ms=7 user_us=5749 system_us=0 max_rss_kib=47076
+Job 41 | Accepted
+JudgeBox
+Job 42 | Accepted
+JudgeBox
+PASS oversized, incomplete and idle clients, disconnect, output limit, FD and child baselines
+FD counts before and after jobs: 16 daemon; [11, 11] workers
+PASS daemon and worker cleanup checked on context exit
+job=50 wall_ms=8 user_us=6090 system_us=0 max_rss_kib=46568
+job=50 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=51 wall_ms=0 user_us=0 system_us=0 max_rss_kib=0
+job=50 wall_ms=508 user_us=3180 system_us=3180 max_rss_kib=46696
+job=50 wall_ms=8 user_us=0 system_us=5822 max_rss_kib=46696
+vg.1325 All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1326 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1327 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+Job 50 | Wrong Answer
+incorrect
+vg.1373 All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1374 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1375 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+Job 50 | Compilation Error
+/mnt/d/OS lab project/JudgeBox-sockets/tests/integration/fixtures/compile/echo.c:1:2: error: #error Deliberate compile failure for the JudgeBox demonstration
+    1 | #error Deliberate compile failure for the JudgeBox demonstration
+      |  ^~~~~
+Job 51 | Internal Error
+vg.1383 All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1384 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1385 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+Job 50 | Time Limit Exceeded
+vg.1390 All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1391 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1392 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+Job 50 | Runtime Error
+vg.1400 All heap blocks were freed -- no leaks are possible ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1401 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+vg.1402 definitely lost: 0 bytes in 0 blocks still reachable: 164,448 bytes in 2 blocks ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+PASS real socket, process, compiler, policy and verdict pipeline
+MEMCHECK=1 bash tests/protocol/run.sh
+make[1]: Entering directory '/mnt/d/OS lab project/JudgeBox-sockets'
+make[1]: 'build/judge-client' is up to date.
+make[1]: 'build/protocol-peer' is up to date.
+make[1]: Leaving directory '/mnt/d/OS lab project/JudgeBox-sockets'
+PASS server codec: malformed/short requests, fragmented binary input, maximum payload, exact reply
+==1428== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1429== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1430== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1431== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1432== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1433== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1434== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1435== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1436== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1437== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+==1438== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+PASS independent peer: exact client request, fragmented binary response, ID, flags, verdict, bounds, truncation, connection failure
+
+real	0m33.301s
+user	0m15.887s
+sys	0m3.703s

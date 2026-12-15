@@ -1,0 +1,215 @@
+#include "engine_internal.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { INPUT, OUTPUT, ERRORS, LAUNCH, CHANNELS };
+typedef int channels[CHANNELS][2]; /* [channel][0] parent, [channel][1] child */
+
+static void release(int *fd)
+{
+    if (*fd >= 0) close(*fd); /* Linux releases the descriptor even on EINTR. */
+    *fd = -1;
+}
+
+static int open_channels(channels fds, int separate_errors)
+{
+    for (int i = 0; i < CHANNELS; i++) {
+        if (i == ERRORS && !separate_errors) continue;
+        int rc = i == INPUT ? socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds[i])
+                            : pipe2(fds[i], O_CLOEXEC);
+        if (rc < 0) return -1;
+        /* Remapping stays safe even when our caller started with closed stdio. */
+        for (int j = 0; j < 2; j++) {
+            if (fds[i][j] > STDERR_FILENO) continue;
+            int copy = fcntl(fds[i][j], F_DUPFD_CLOEXEC, 3);
+            if (copy < 0) return -1;
+            release(&fds[i][j]);
+            fds[i][j] = copy;
+        }
+    }
+    return 0;
+}
+
+static void launch_failure(int fd, int error)
+{
+    ssize_t n;
+    do { n = write(fd, &error, sizeof(error)); } while (n < 0 && errno == EINTR);
+    _exit(127);
+}
+
+static void launch(const jb_command *c, channels fds)
+{
+    int report = fds[LAUNCH][1];
+    int sources[] = {fds[INPUT][1], fds[OUTPUT][1],
+                     c->err ? fds[ERRORS][1] : fds[OUTPUT][1]};
+    for (int target = 0; target < 3; target++) {
+        int rc;
+        do { rc = dup2(sources[target], target); } while (rc < 0 && errno == EINTR);
+        if (rc < 0) launch_failure(report, errno);
+    }
+    /* Keep exactly stdio plus one close-on-exec launch-error channel. */
+    if (report != 3) {
+        int rc;
+        do { rc = dup3(report, 3, O_CLOEXEC); } while (rc < 0 && errno == EINTR);
+        if (rc < 0) launch_failure(report, errno);
+    }
+    if (close_range(4, ~0U, 0) < 0) launch_failure(3, errno);
+    if (c->policy && c->policy->child_setup) {
+        int error = c->policy->child_setup(c->limits);
+        if (error) launch_failure(3, error);
+    }
+    execvp(c->argv[0], c->argv);
+    launch_failure(3, errno);
+}
+
+static uint64_t milliseconds(struct timespec t)
+{
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+
+static uint64_t microseconds(struct timeval t)
+{
+    return (uint64_t)t.tv_sec * 1000000 + (uint64_t)t.tv_usec;
+}
+
+static int reap(pid_t pid, jb_process *p)
+{
+    struct rusage usage;
+    pid_t got;
+    do { got = wait4(pid, &p->wait_status, WNOHANG, &usage); } while (got < 0 && errno == EINTR);
+    if (got == pid) {
+        p->waited = 1;
+        p->user_us = microseconds(usage.ru_utime);
+        p->system_us = microseconds(usage.ru_stime);
+        p->max_rss_kib = (uint64_t)usage.ru_maxrss;
+    }
+    return got < 0 ? -1 : 0;
+}
+
+static int drain(int *fd, jb_capture *capture)
+{
+    unsigned char scratch[4096];
+    ssize_t n = read(*fd, scratch, sizeof(scratch));
+    if (n < 0) return errno == EINTR ? 0 : -1;
+    if (!n) {
+        release(fd);
+        return 0;
+    }
+    size_t used = (size_t)n;
+    size_t room = sizeof(capture->data) - capture->len;
+    if (used > room) {
+        used = room;
+        capture->truncated = 1;
+    }
+    memcpy(capture->data + capture->len, scratch, used);
+    capture->len += used;
+    return 0;
+}
+
+static int feed(int *fd, const jb_command *c, size_t *offset)
+{
+    ssize_t n = send(*fd, c->input + *offset, c->input_len - *offset,
+                     MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (n < 0) {
+        if (errno == EPIPE || errno == ECONNRESET) release(fd);
+        else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) return -1;
+        return 0;
+    }
+    *offset += (size_t)n;
+    if (*offset == c->input_len) release(fd);
+    return 0;
+}
+
+static int supervise(const jb_command *c, channels fds, pid_t pid, uint64_t start)
+{
+    size_t offset = 0;
+    if (c->input_len == 0) release(&fds[INPUT][0]);
+    for (;;) {
+        jb_process *p = c->process;
+        if (!p->waited && reap(pid, p) < 0) return -1;
+        struct timespec now;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) < 0) return -1;
+        p->elapsed_ms = milliseconds(now) - start;
+        if (!p->waited && !p->deadline_expired && c->policy && c->policy->expired &&
+            c->policy->expired(c->limits, p->elapsed_ms)) {
+            if (kill(pid, SIGKILL) < 0) return -1;
+            p->deadline_expired = 1;
+        }
+        if (p->waited) release(&fds[INPUT][0]);
+        if (fds[OUTPUT][0] < 0 && fds[ERRORS][0] < 0 && p->waited) return 0;
+        struct pollfd io[] = {{fds[INPUT][0], POLLOUT, 0}, {fds[OUTPUT][0], POLLIN, 0},
+                              {fds[ERRORS][0], POLLIN, 0}};
+        int ready = poll(io, 3, 10); /* Sample deadlines even when the child is quiet. */
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (io[INPUT].revents && feed(&fds[INPUT][0], c, &offset) < 0) return -1;
+        if (io[OUTPUT].revents && drain(&fds[OUTPUT][0], c->out) < 0) return -1;
+        if (io[ERRORS].revents && drain(&fds[ERRORS][0], c->err) < 0) return -1;
+    }
+}
+
+jb_error jb_execute(const jb_command *c)
+{
+    channels fds = {{-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}};
+    int error = 0;
+    struct timespec start;
+    if (clock_gettime(CLOCK_MONOTONIC, &start) < 0 || open_channels(fds, c->err != NULL) < 0) {
+        error = errno;
+    } else {
+        pid_t pid = fork();
+        if (pid < 0) error = errno;
+        else if (pid == 0) launch(c, fds);
+        else {
+            for (int i = 0; i < CHANNELS; i++) release(&fds[i][1]);
+            if (supervise(c, fds, pid, milliseconds(start)) < 0) {
+                error = errno;
+                if (!c->process->waited && error != ECHILD) {
+                    kill(pid, SIGKILL);
+                    pid_t got;
+                    do { got = waitpid(pid, &c->process->wait_status, 0); }
+                    while (got < 0 && errno == EINTR);
+                    c->process->waited = got == pid;
+                }
+            } else {
+                int child_error;
+                ssize_t n;
+                do { n = read(fds[LAUNCH][0], &child_error, sizeof(child_error)); }
+                while (n < 0 && errno == EINTR);
+                if (n < 0) error = errno;
+                else if (n > 0) error = n == (ssize_t)sizeof(child_error) ? child_error : EIO;
+            }
+        }
+    }
+    for (int i = 0; i < CHANNELS; i++) {
+        release(&fds[i][0]);
+        release(&fds[i][1]);
+    }
+    c->process->os_error = error;
+    return error ? JB_SYSTEM : JB_OK;
+}
+
+jb_error jb_run(const char *program, const unsigned char *input, size_t input_len,
+                const jb_limits *limits, const jb_policy *policy, jb_execution *result)
+{
+    if (!result) return JB_INVALID;
+    *result = (jb_execution){0};
+    if (!program || program[0] != '/' || strnlen(program, JB_PATH_MAX) == JB_PATH_MAX ||
+        input_len > JB_INPUT_MAX || (input_len && !input) || !limits) return JB_INVALID;
+    if (((limits->cpu_sec || limits->memory_kib) && (!policy || !policy->child_setup)) ||
+        (limits->wall_ms && (!policy || !policy->expired))) return JB_INVALID;
+    char *argv[] = {(char *)program, NULL};
+    jb_command command = {.argv = argv, .input = input, .input_len = input_len,
+                          .limits = limits, .policy = policy, .out = &result->out,
+                          .err = &result->err, .process = &result->process};
+    return jb_execute(&command);
+}

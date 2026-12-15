@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="390" viewBox="0 0 840 390" role="img" aria-labelledby="title desc">
+  <title id="title">JudgeBox terminal execution path</title>
+  <desc id="desc">A CLI sends a fixture ID and input to a private Unix socket. The daemon queues jobs for two reusable workers. Each worker compiles and runs a trusted fixture and returns its verdict under the same job ID. The daemon owns the build directory and reaps orphaned compiler helpers.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#426078"/></marker></defs>
+  <rect width="840" height="390" fill="white"/>
+  <g font-family="Arial,sans-serif" fill="#152e43">
+    <text x="24" y="34" font-weight="bold" font-size="23">JudgeBox · Linux terminal execution</text>
+    <g fill="#edf4f7" stroke="#829aab">
+      <rect x="24" y="72" width="165" height="85" rx="6"/>
+      <rect x="245" y="72" width="220" height="85" rx="6"/>
+      <rect x="526" y="72" width="285" height="85" rx="6"/>
+      <rect x="526" y="207" width="285" height="98" rx="6"/>
+      <rect x="245" y="207" width="220" height="98" rx="6"/>
+      <rect x="24" y="207" width="165" height="98" rx="6"/>
+    </g>
+    <g stroke="#426078" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M189 114h52"/><path d="M465 114h57"/><path d="M670 157v46"/>
+      <path d="M526 255h-57"/><path d="M245 255h-52"/><path d="M106 207v-46"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="38" y="103">Terminal client</text><text x="261" y="103">Daemon and FIFO</text><text x="542" y="103">Two worker processes</text>
+      <text x="542" y="239">Compile and execute</text><text x="261" y="239">Classify verdict</text><text x="38" y="239">Daemon reply</text>
+    </g>
+    <g font-size="15">
+      <text x="38" y="132">ID, fixture, input</text><text x="261" y="132">Private socket · 4 waiting</text><text x="542" y="132">One active job per worker</text>
+      <text x="542" y="263">GCC/G++ child, then fixture child</text><text x="542" y="284">CPU, address space and wall limits</text>
+      <text x="261" y="263">Streams, wait status,</text><text x="261" y="284">deadline and expected bytes</text>
+      <text x="38" y="263">Original ID, verdict</text><text x="38" y="284">and captured bytes</text>
+      <text x="24" y="344">The daemon owns compiler scratch and reaps orphaned helpers on worker loss.</text>
+      <text x="24" y="369">The separate browser prototype displays sample results. It has no execution endpoint.</text>
+    </g>
+  </g>
+</svg>
