@@ -1,0 +1,102 @@
+name: Backend snapshot
+on:
+  workflow_call:
+    inputs:
+      pr: {type: number, required: true}
+      sha: {type: string, required: true}
+      suite: {type: string, required: true}
+jobs:
+  test:
+    name: Test PR ${{ inputs.pr }} at ${{ inputs.sha }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Verify identity of the checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$SHA"
+          case "$PR:$SUITE" in
+            32:foundation|33:bridge|34:database|35:database) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Locked install, dependency audit, typecheck and backend tests
+        working-directory: backend
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm audit --audit-level=high
+          npm run typecheck
+          npm test
+      - name: PostgreSQL migrations, repeated seed and repository suite
+        if: inputs.suite == 'database'
+        working-directory: backend
+        run: |
+          npm --prefix db ci --ignore-scripts --no-audit
+          npm --prefix db audit --audit-level=high
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export DEMO_PASSWORD="$(openssl rand -hex 18)"
+          docker run --rm -d --name pg -e POSTGRES_PASSWORD -p 127.0.0.1:5432:5432 postgres:16-bookworm
+          trap 'docker stop pg' EXIT
+          timeout 90 bash -c 'until docker exec pg pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
+          export DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@127.0.0.1/postgres"
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          for pass in 1 2; do
+            npm --prefix db run migrate
+            npm --prefix db run seed
+          done
+          npm --prefix db test
+      - uses: actions/checkout@v4
+        if: inputs.suite == 'bridge'
+        with:
+          ref: f384e5e082a42864d42ec00453fd65ff5369d1b5
+          path: linux-core
+          persist-credentials: false
+      - name: Real Linux judge, codec and socket tests
+        if: inputs.suite == 'bridge'
+        working-directory: backend
+        run: |
+          export JUDGEBOX_CORE="$GITHUB_WORKSPACE/linux-core"
+          make -C "$JUDGEBOX_CORE" build/judged
+          timeout 120 node --test test/judge/*.test.js
+
+  report:
+    # Only this isolated job can report the preceding hosted job's conclusion.
+    # No repository code runs here. The link exposes the exact SHA and test logs.
+    needs: test
+    if: always() && github.ref == 'refs/heads/ci/sprint-2-heads'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - name: Link actual Actions outcome to the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$SHA"
+          case "$RESULT" in
+            success|failure) state="$RESULT" ;;
+            *) state=error ;;
+          esac
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state="$state" -f context="JudgeBox / backend snapshot" \
+            -f description="Hosted PR #$PR tests on $SHA ($RESULT)" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --jq '[.state,.target_url]'

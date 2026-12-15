@@ -1,0 +1,28 @@
+name: Verify stacked backend commits
+on:
+  push:
+    branches: [ci/sprint-2-heads]
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 32
+            sha: 403275a0913b3c6ac6404e8a1e57f7739bc73d54
+            suite: foundation
+          - pr: 33
+            sha: c816f418502096313412c4aad05aca255817bb51
+            suite: bridge
+          - pr: 35
+            sha: d7d58ad608d924a71ee8d5493ba596f48b774951
+            suite: database
+    uses: ./.github/workflows/test-snapshot.yml
+    with:
+      pr: ${{ matrix.pr }}
+      sha: ${{ matrix.sha }}
+      suite: ${{ matrix.suite }}
