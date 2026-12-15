@@ -3,7 +3,7 @@ export type Language = 'C' | 'C++'
 export type Verdict = 'Accepted' | 'Wrong answer' | 'Compilation failed'
 export type Example = {input: string; output: string}
 export type Problem = {id: string; title: string; level: Difficulty; topic: string; description: string; input: string; output: string; constraints: string; cases: Example[]}
-export type Submission = {id: string; problem: string; student: string; language: Language; verdict: Verdict; runtime: number | null; memory: number | null; date: string; source?: string; diagnostic?: string}
+export type Submission = {id: string; problem: string; student: string; profileId?: string; language: Language; verdict: Verdict; runtime: number | null; memory: number | null; date: string; source?: string; diagnostic?: string}
 const problem = (id: number, title: string, level: Difficulty, topic: string, description: string, input: string, output: string, constraints: string, sample: string, answer: string): Problem => ({
   id: 'JB-' + id, title, level, topic, description, input, output, constraints, cases: [{input: sample, output: answer}]
 })
@@ -17,6 +17,8 @@ export const problems: Problem[] = [
   problem(107,'Page replacement','Hard','Memory','Count page faults with a least-recently-used replacement policy.','Capacity and request count, then page IDs.','Print the total number of page faults.','1 ≤ capacity ≤ 32; 1 ≤ n ≤ 1000','2 5\n1 2 1 3 2','4'),
   problem(108,'First unique byte','Easy','Strings','Find the first byte that occurs exactly once in the supplied word.','One lowercase ASCII word.','Print the first unique letter, or NONE.','1 ≤ length ≤ 2048','terminal','t')
 ]
+// Seeded rows predate local profile IDs and use the sample student's label.
+export const submissionOwner = (s: Submission) => s.profileId ?? s.student
 export const sampleStudent = 'Demo student'
 export const initialSubmissions: Submission[] = [
   ['2038','JB-101',sampleStudent,'C','Accepted',2,768,'2026-12-07T09:12:00Z'],

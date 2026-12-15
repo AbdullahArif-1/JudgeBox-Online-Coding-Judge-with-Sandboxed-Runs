@@ -8,13 +8,13 @@ import {Empty,Status} from './ui'
 import {opt} from './student'
 const Editor=lazy(()=>import('./Editor'))
 type Result=Awaited<ReturnType<typeof simulate>>
-export default function Workspace(){const {id}=useParams(),lab=useLab(),p=lab.problems.find(x=>x.id===id);return p?<Bench key={p.id+lab.student} p={p}/>:<Empty>Problem unavailable. <Link to="/problems">Browse catalogue</Link></Empty>}
+export default function Workspace(){const {id}=useParams(),lab=useLab(),p=lab.problems.find(x=>x.id===id);return p?<Bench key={p.id+lab.profileId} p={p}/>:<Empty>Problem unavailable. <Link to="/problems">Browse catalogue</Link></Empty>}
 function Bench({p}:{p:Problem}){
- const {student,dark,addSubmission}=useLab(),[lang,L]=useState<Language>('C'),[input,I]=useState(p.cases[0].input),[scenario,S]=useState<Verdict>('Accepted'),[tab,T]=useState('Test input'),[result,R]=useState<Result|null>(null),[error,E]=useState(''),[busy,B]=useState(false),[saved,A]=useState(''),[width,W]=useState(37)
+ const {student,profileId,dark,addSubmission}=useLab(),[lang,L]=useState<Language>('C'),[input,I]=useState(p.cases[0].input),[scenario,S]=useState<Verdict>('Accepted'),[tab,T]=useState('Test input'),[result,R]=useState<Result|null>(null),[error,E]=useState(''),[busy,B]=useState(false),[saved,A]=useState(''),[width,W]=useState(37)
  const workspace=useRef<HTMLDivElement>(null),pending=useRef(false),alive=useRef(true)
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
- const draftKey='draft.'+student+'.'+p.id+'.'+lang,initial=loadValue(draftKey,starter(p,lang)),draft=useRef(initial)
- function language(v:Language){L(v);draft.current=loadValue('draft.'+student+'.'+p.id+'.'+v,starter(p,v));R(null);A('');E('')}
+ const draftKey='draft.'+profileId+'.'+p.id+'.'+lang,initial=loadValue(draftKey,starter(p,lang)),draft=useRef(initial)
+ function language(v:Language){L(v);draft.current=loadValue('draft.'+profileId+'.'+p.id+'.'+v,starter(p,v));R(null);A('');E('')}
  async function execute(submit:boolean){
   if(pending.current)return
   A('');E('')
@@ -22,7 +22,7 @@ function Bench({p}:{p:Problem}){
   const source=draft.current
   pending.current=true;B(true)
   try{const r=await simulate(p,input,scenario);if(!alive.current)return;R(r);T(r.diagnostic?'Diagnostics':'Output')
-   if(submit){const id=crypto.randomUUID();addSubmission({id,problem:p.id,student,language:lang,verdict:r.verdict,runtime:r.runtime,memory:r.memory,date:new Date().toISOString(),source,diagnostic:r.diagnostic});A(id)}
+   if(submit){const id=crypto.randomUUID();addSubmission({id,problem:p.id,student,profileId,language:lang,verdict:r.verdict,runtime:r.runtime,memory:r.memory,date:new Date().toISOString(),source,diagnostic:r.diagnostic});A(id)}
   }catch(e){if(alive.current){E((e as Error).message);R(null);T('Test input')}}finally{pending.current=false;if(alive.current)B(false)}
  }
  function resize(x:number){const rect=workspace.current?.getBoundingClientRect();if(rect)W(Math.min(65,Math.max(25,(x-rect.left)/rect.width*100)))}
