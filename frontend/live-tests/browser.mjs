@@ -24,7 +24,7 @@ try {
     await page.screenshot({ path: dir + "/" + name + ".png", fullPage: true });
   };
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push(e.stack || e.message));
   const response = (path, method) =>
     page.waitForResponse(
       (r) =>
@@ -103,7 +103,14 @@ try {
       await lines.click({ position: { x: 80, y: 15 } });
       await page.keyboard.press("Control+End");
       await page.keyboard.type("// changed");
-      await submit(422);
+      await expect(lines).toContainText("// changed");
+      await button("Submissions").click();
+      await expect(page.getByLabel("Submission ID")).toBeVisible();
+      await button("Workspace").click();
+      await expect(lines).toContainText("// changed");
+      const rejected = await submit(422);
+      const expected = (await readFile("src/echo.c", "utf8")) + "// changed";
+      assert.equal(rejected.request().postDataJSON().source, expected);
       await expect(page.locator(".inline-error[role=alert]")).toContainText("approved");
       await button("Restore source").click();
       const records = [];

@@ -163,7 +163,7 @@ function Lab({
     [problem, setProblem] = useState<Detail>();
   const [lang, setLang] = useState<Language>("c"),
     [revision, setRevision] = useState(0);
-  const source = useRef(c);
+  const [source, setSource] = useState(c);
   const [busy, setBusy] = useState("Loading problems…"),
     [error, setError] = useState("");
   const [row, setRow] = useState<Submission>(),
@@ -231,7 +231,7 @@ function Lab({
     };
   }, [token, leave]);
   function reset(next: Language) {
-    source.current = fixtures[next];
+    setSource(fixtures[next]);
     setLang(next);
     setRevision((n) => n + 1);
     setRow(undefined);
@@ -250,14 +250,14 @@ function Lab({
     if (!problem || busy) return;
     setSaved("");
     void perform("Judging on Linux…", async () => {
-      if (!source.current.trim())
+      if (!source.trim())
         throw new RequestFailure(
           "Enter a program or restore the approved source.",
         );
       const result = await request<{ submission: Submission }>(
         "/submissions",
         token,
-        { problemId: problem.id, language: lang, source: source.current },
+        { problemId: problem.id, language: lang, source },
       );
       const id = String(result.submission.id);
       setSaved(id);
@@ -505,12 +505,10 @@ function Lab({
                   >
                     <Editor
                       key={revision}
-                      initial={fixtures[lang]}
+                      initial={source}
                       language={lang === "c" ? "C" : "C++"}
                       dark={dark}
-                      change={(value) => {
-                        source.current = value;
-                      }}
+                      change={setSource}
                       run={submit}
                       submit={submit}
                     />
