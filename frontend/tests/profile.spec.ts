@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test'
+
+test('returning demo profile keeps its submission and draft across sign-ins', async ({ page }) => {
+  async function enter(email: string, register = false) {
+    await page.goto(register ? '/register' : '/login')
+    if (register) await page.getByLabel('Display name').fill('Lab visitor')
+    await page.getByLabel('Demo email').fill(email)
+    await page.getByLabel('Demo password', { exact: true }).fill('demo-only-123')
+    await page.getByRole('button', { name: register ? 'Create demo profile' : 'Start demo session' }).click()
+    await expect(page).toHaveURL(/dashboard$/)
+  }
+  const signOut = page.getByRole('button', { name: 'Sign out' })
+  const lines = page.locator('.monaco-editor .view-lines').first()
+  await enter('visitor@example.test', true)
+  await page.goto('/workspace/JB-101')
+  await lines.click({ position: { x: 80, y: 15 } })
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('// returning profile')
+  await page.getByRole('button', { name: 'Submit solution' }).click()
+  await page.getByRole('link', { name: 'View saved submission' }).click()
+  await expect(page).toHaveURL(/\/submissions\/.+$/)
+  const id = page.url().split('/').pop()
+  const submission = page.getByRole('link', { name: 'S-' + id, exact: true })
+  await page.goto('/submissions')
+  await expect(submission).toBeVisible()
+  await signOut.click()
+
+  await enter('visitor@example.test')
+  await page.goto('/submissions')
+  await expect(submission).toBeVisible()
+  await expect(page.locator('.rail-foot')).toContainText('Lab visitor')
+  await page.goto('/workspace/JB-101')
+  await expect(lines).toContainText('returning profile')
+  await signOut.click()
+
+  // Sharing a display name and email prefix must not combine two profiles.
+  await enter('visitor@other.test', true)
+  await expect(page.getByText('No submissions yet.')).toBeVisible()
+  await page.goto('/workspace/JB-101')
+  await expect(lines).toBeVisible()
+  await expect(lines).not.toContainText('returning profile')
+  await signOut.click()
+  await enter('VISITOR@EXAMPLE.TEST')
+  await page.goto('/submissions')
+  await expect(submission).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('demo-only-123')
+})
