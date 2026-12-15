@@ -14,6 +14,6 @@ A student selects a trusted C17 or C++17 exercise. The daemon receives the reque
 | Mobeen Ahsan, F2024266481 | Bounded FIFO, reusable worker processes, IPC and recovery. |
 | Shujaan Ali Shahid, F2024266628 | Original socket, CLI, test, build and integration assignment. Unavailable for this implementation. |
 
-Acceptance requires independently checked protocol frames, real compiler and runner results, concurrent worker evidence, bounded resource use, cleanup, a reproducible Make build, Linux CI and peer review. The repository uses trusted local exercises with no descendants. Arbitrary student uploads, multi-user isolation, an execution API and a connected web application are outside the demonstrated Sprint 1 boundary. The frontend prototype is separate progress toward subsequent sprints.
+Acceptance requires independently checked protocol frames, real compiler and runner results, concurrent worker evidence, bounded resource use, cleanup, a reproducible Make build, Linux CI and peer review. The repository uses trusted local exercises with no descendants. Arbitrary student uploads, multi-user isolation, an execution API and a connected web application are outside the demonstrated Sprint 1 boundary. The separate browser prototype covers milestone issues #17–19 using local sample data. Its screens demonstrate the proposed workflow.
 
 This summary was written from the repository and the project leader's brief. Original proposal submission and instructor sign-off require separate records.

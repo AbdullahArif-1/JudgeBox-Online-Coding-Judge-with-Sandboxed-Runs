@@ -1,4 +1,5 @@
 #include "transport.h"
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -8,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -180,6 +183,39 @@ static int same_entry(const struct stat *a, const struct stat *b)
     return a->st_dev == b->st_dev && a->st_ino == b->st_ino;
 }
 
+/* The pool terminates a dead worker's process group. As Linux subreaper,
+   the daemon owns the waits for any orphaned compiler helpers. */
+static int reap_adopted(void)
+{
+    int64_t end = jb_now_ms() + 2000;
+    for (;;) {
+        pid_t pid = waitpid(-1, NULL, WNOHANG);
+        if (pid > 0 || (pid < 0 && errno == EINTR)) continue;
+        if (pid < 0) return errno == ECHILD ? 0 : -1;
+        if (jb_now_ms() >= end) return -1;
+        (void)poll(NULL, 0, 10);
+    }
+}
+
+static int remove_scratch(int parent, DIR *scratch)
+{
+    int fd = dirfd(scratch), rc = 0;
+    struct stat held, current;
+    for (;;) {
+        errno = 0;
+        struct dirent *e = readdir(scratch);
+        if (!e) { if (errno) rc = -1; break; }
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        /* Only files in our freshly created, still-open build directory.
+           unlinkat never follows a leaf symlink or descends into directories. */
+        if (unlinkat(fd, e->d_name, 0) < 0) rc = -1;
+    }
+    if (fstat(fd, &held) < 0 || fstatat(parent, "build", &current, AT_SYMLINK_NOFOLLOW) < 0 ||
+        !same_entry(&held, &current) || unlinkat(parent, "build", AT_REMOVEDIR) < 0) rc = -1;
+    if (closedir(scratch) < 0) rc = -1;
+    return rc;
+}
+
 int jb_serve(void)
 {
     struct daemon d = {0};
@@ -188,6 +224,7 @@ int jb_serve(void)
     char path[sizeof(directory) + 16];
     struct sockaddr_un addr;
     struct stat dir_info, socket_info, current;
+    DIR *scratch = NULL;
     int listener = -1, dirfd = -1, owned_dir = 0, owned_socket = 0, sem_ready = 0, status = 1;
     umask(0077);
     struct sigaction sa = {.sa_handler = on_signal, .sa_flags = SA_NOCLDSTOP};
@@ -199,12 +236,21 @@ int jb_serve(void)
     if (finished == MAP_FAILED) { perror("mmap"); return 1; }
     if (sem_init(finished, 1, 0) < 0) goto done;
     sem_ready = 1;
-    if (jb_queue_create(QUEUED, &d.queue) != JB_OK ||
-        jb_pool_start(WORKERS, execute, &d.pool) != JB_OK || watch_workers() < 0) goto done;
     if (!mkdtemp(directory) || lstat(directory, &dir_info) < 0) goto done;
     owned_dir = 1;
     dirfd = open(directory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (dirfd < 0 || fstat(dirfd, &current) < 0 || !same_entry(&dir_info, &current)) goto done;
+    if (mkdirat(dirfd, "build", 0700) < 0) goto done;
+    int buildfd = openat(dirfd, "build", O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
+    if (buildfd < 0 || !(scratch = fdopendir(buildfd))) {
+        if (buildfd >= 0) close(buildfd);
+        (void)unlinkat(dirfd, "build", AT_REMOVEDIR);
+        goto done;
+    }
+    snprintf(path, sizeof(path), "%s/build", directory);
+    if (setenv("TMPDIR", path, 1) < 0 || prctl(PR_SET_CHILD_SUBREAPER, 1L, 0L, 0L, 0L) < 0 ||
+        jb_queue_create(QUEUED, &d.queue) != JB_OK ||
+        jb_pool_start(WORKERS, execute, &d.pool) != JB_OK || watch_workers() < 0) goto done;
     snprintf(path, sizeof(path), "%s/judge.sock", directory);
     if (jb_address(path, &addr) < 0) goto done;
     listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
@@ -221,12 +267,14 @@ done:
     if (listener >= 0) close(listener);
     if (owned_socket && fstatat(dirfd, "judge.sock", &current, AT_SYMLINK_NOFOLLOW) == 0 &&
         same_entry(&socket_info, &current) && unlinkat(dirfd, "judge.sock", 0) < 0) status = 1;
-    if (owned_dir && lstat(directory, &current) == 0 && same_entry(&dir_info, &current) &&
-        rmdir(directory) < 0) status = 1;
-    if (dirfd >= 0) close(dirfd);
     for (size_t i = 0; i < CONNECTIONS; ++i)
         if (d.clients[i].fd >= 0) reject(d.clients[i].fd, d.clients[i].id, "worker unavailable\n");
     if (d.pool && jb_pool_stop(d.pool) != JB_OK) status = 1;
+    if (reap_adopted() < 0) status = 1;
+    if (scratch && remove_scratch(dirfd, scratch) < 0) status = 1;
+    if (owned_dir && lstat(directory, &current) == 0 && same_entry(&dir_info, &current) &&
+        rmdir(directory) < 0) status = 1;
+    if (dirfd >= 0) close(dirfd);
     for (size_t i = 0; i < WORKERS; ++i)
         if (worker_fds[i] >= 0) close(worker_fds[i]);
     jb_queue_destroy(d.queue);

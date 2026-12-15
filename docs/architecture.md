@@ -12,7 +12,7 @@ flowchart LR
     V -->|job ID and result| S
 ```
 
-This feature links the three pinned owner checkouts for pre-merge testing. A request selects a local fixture by ID. The server validates it and resolves the fixture's language, absolute source path, expected bytes and teacher-controlled limits. The client supplies bounded input. A worker owns the compilation result from compilation through final cleanup.
+The assembled backend links the three owner modules in one checkout. A request selects a local fixture by ID. The server validates it and resolves the fixture's language, source, expected bytes and teacher-controlled limits. The client supplies bounded input. Each worker uses its own executable path inside the daemon's private build directory. GCC writes temporary files there as well. On worker loss the pool terminates the worker process group. The daemon acts as a Linux child subreaper, waits for orphaned compiler helpers and removes its scratch files before exiting.
 
 Each worker is single-threaded. The compiler and runner own each direct child from fork through wait. The child sets up streams and closes inherited descriptors before exec. A successful exec closes its error-report descriptor automatically. GCC may launch its own compiler tools. The runner fixtures must terminate and must have no descendants. Child output is drained through EOF even when captured storage is full. No remote submission upload, filesystem isolation, privilege isolation or general sandbox is part of this prototype.
 

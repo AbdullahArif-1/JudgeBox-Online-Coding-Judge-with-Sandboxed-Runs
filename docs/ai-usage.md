@@ -13,3 +13,7 @@ For each future PR, record the tool, date, task or prompt summary, files affecte
 ## Socket feature, 8 December 2026
 
 Abdullah explicitly requested Codex implementation, inspection of live GitHub history, Linux and Docker tests, and PR delivery for Shujaan's assigned modules. Codex wrote the C transport, CLI and daemon adapter, test harnesses, Make/CI changes and the evidence handoff. The wire protocol retains server-owned limits and expected bytes. Testing corrected a compiler warning and a Valgrind-version assumption and exposed the close_range descriptor diagnostic retained in the evidence. Authorship belongs to Abdullah's authenticated account for this delivery. Shujaan did not perform this implementation. Human peer review, course approval and the team's retrospective remain separate activities.
+
+## Release review, 9 December 2026
+
+Abdullah requested a technical review, conflict resolution, verification of three regressions, board updates and an evidence report. Codex reconciled the existing engine PR with foundation, carried forward the pending daemon scratch and worker FD changes, added a deterministic interrupted-GCC regression, fixed the clean Docker mount and ran native, container and browser checks. It prepared the existing local frontend for separate review. Its technical review used GitHub history, source inspection and test transcripts. A teammate's GitHub review and course sign-off require that person's own action.

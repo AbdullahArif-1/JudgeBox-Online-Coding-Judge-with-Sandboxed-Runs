@@ -309,9 +309,9 @@ static int start_worker(struct worker *worker, jb_execute_job execute)
     if (pid == 0) {
         if (setpgid(0, 0) < 0)
             _exit(1);
-        close(endpoints[0]);
         const int fd = endpoints[1];
-        /* Keep only standard streams and this worker's private socket.
+        /* The ranges also close endpoints[0]. Keep only standard streams
+         * and this worker's private socket.
          * Otherwise a sibling or a listener inherited across fork can hold
          * a socket open after its actual owner has gone away. */
         if ((fd > 3 && close_range(3, (unsigned)fd - 1, 0) < 0) ||
