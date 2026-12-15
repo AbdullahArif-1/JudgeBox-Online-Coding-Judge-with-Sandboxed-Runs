@@ -1,0 +1,75 @@
+name: judgebox-live
+x-app: &app
+  image: judgebox-live-app:local
+  build:
+    context: .
+    dockerfile: demo/Dockerfile
+    target: app
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run demo/prepare.sh}
+      POSTGRES_DB: judgebox
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "judgebox"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  setup:
+    image: judgebox-live-app:local
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/judgebox
+      APP_PASSWORD: ${APP_PASSWORD:?missing runtime password}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?missing seed password}
+    command: ["node", "init.mjs"]
+  judge:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      target: core
+    network_mode: none
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ipc:/tmp
+    healthcheck:
+      test: ["CMD-SHELL","test -S /tmp/live.sock"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  app:
+    <<: *app
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      judge: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://judge_api:${APP_PASSWORD}@db/judgebox
+      AUTH_SECRET_HEX: ${AUTH_SECRET_HEX:?missing signing key}
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3180}:3000"
+    volumes:
+      - ipc:/ipc:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  verify:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      target: verify
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/judgebox
+volumes:
+  data:
+  ipc:

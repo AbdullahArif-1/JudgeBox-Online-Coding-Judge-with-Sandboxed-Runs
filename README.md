@@ -1,5 +1,7 @@
 # JudgeBox
 
+**Sprint 2** · [Start the live React, Express, PostgreSQL and Linux judge demo](docs/live-demo.md) · [OpenAPI reference](docs/openapi.json)
+
 JudgeBox is a Linux terminal prototype for the Operating Systems Lab (CC323L) at the University of Management and Technology, Lahore. Sprint 1 studies how a parent process compiles a controlled C or C++ fixture, redirects its streams and collects its termination status.
 
 Abdullah leads the project and owns compilation and execution. Zain ul Abidin owns limits and verdicts, Mobeen Ahsan owns scheduling and workers, and Shujaan owns sockets and integration. Abdullah has taken over the socket assignment while Shujaan is unavailable. The socket PR records the acting implementer and requests teammate review.

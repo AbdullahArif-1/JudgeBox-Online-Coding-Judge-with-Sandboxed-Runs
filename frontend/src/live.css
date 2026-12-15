@@ -1,0 +1,43 @@
+.live .nav-item {
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+.live .nav-item:not(.active):not(:hover) {
+  background: transparent;
+}
+.live .account {
+  min-width: 0;
+}
+.live .account strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live .bench {
+  grid-template-columns: minmax(240px, 35%) minmax(0, 1fr);
+  gap: 16px;
+}
+.live .lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px;
+  align-items: end;
+}
+.live .result,
+.live .runbar {
+  flex-wrap: wrap;
+}
+.live .console pre {
+  margin: 8px 0;
+}
+.live .saved {
+  max-width: 100%;
+  white-space: normal;
+}
+.live .inline-error {
+  margin-bottom: 12px;
+}
+.live .table-wrap .btn {
+  white-space: nowrap;
+}

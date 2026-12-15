@@ -1,0 +1,44 @@
+name: Sprint 2 live stack
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Verify pinned inputs and OpenAPI
+        run: |
+          bash demo/prepare.sh
+          npx --yes @apidevtools/swagger-cli@4.0.4 validate docs/openapi.json
+      - name: Build and start the private demo
+        run: |
+          bash demo/compose build judge app verify
+          bash demo/compose up -d --wait app
+      - name: Linux, backend, PostgreSQL and real daemon suites
+        run: bash demo/compose run --rm verify
+      - name: Check all three lockfiles
+        run: |
+          npm --prefix frontend audit --audit-level=high
+          bash demo/compose run --rm --no-deps verify bash -ec 'npm audit --audit-level=high && npm --prefix db audit --audit-level=high'
+      - name: Install browser
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Live submissions, restart and outage
+        env:
+          JUDGEBOX_BROWSER: chromium
+        run: bash demo/e2e.sh
+      - name: Stop isolated stack
+        if: always()
+        run: if test -f .env.demo; then bash demo/compose down; fi

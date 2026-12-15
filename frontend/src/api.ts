@@ -1,0 +1,97 @@
+export type Problem = { id: number; title: string };
+export type Detail = Problem & {
+  description: string;
+  inputFormat: string;
+  outputFormat: string;
+  constraints: string;
+};
+export type Language = "c" | "cpp";
+export type Submission = {
+  id: number;
+  problemId: number;
+  language: Language;
+} & (
+  | { status: "pending" }
+  | { status: "failed"; errorCode: string }
+  | {
+      status: "completed";
+      verdict: string;
+      stdout: string;
+      stderr: string;
+      stdoutTruncated: boolean;
+      stderrTruncated: boolean;
+    }
+);
+export type Session = { token: string; user: { id: number; email: string } };
+export class RequestFailure extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+    readonly savedId?: string,
+  ) {
+    super(message);
+  }
+}
+
+const messages: Record<string, string> = {
+  INVALID_INPUT: "Check the input and try again.",
+  INVALID_CREDENTIALS: "Incorrect email or password.",
+  UNAUTHENTICATED: "Your session expired. Sign in again.",
+  UNSUPPORTED_FIXTURE:
+    "Only the exact approved Echo program can run. Restore the original source.",
+  SERVICE_UNAVAILABLE:
+    "A required service is unavailable. Check the saved record before submitting again.",
+  CAPACITY_REACHED:
+    "The judge is busy. Check the submission before trying again.",
+  EXECUTION_TIMEOUT:
+    "The judge did not reply before the deadline. Check the saved record.",
+  RATE_LIMITED: "Too many sign-in attempts. Wait a minute and try again.",
+  NOT_FOUND: "This record is unavailable for your account.",
+  INTERNAL_ERROR: "The service encountered an internal error.",
+};
+export function explain(error: unknown) {
+  return error instanceof RequestFailure
+    ? error.message
+    : "Unexpected response from the service.";
+}
+
+export async function request<T>(
+  path: string,
+  token?: string,
+  body?: object,
+): Promise<T> {
+  const signal = AbortSignal.timeout(path === "/submissions" ? 140000 : 30000);
+  let response: Response;
+  try {
+    response = await fetch("/api" + path, {
+      method: body ? "POST" : "GET",
+      signal,
+      redirect: "error",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    const reason = signal.aborted ? "Request timed out." : "Connection lost.";
+    throw new RequestFailure(
+      reason +
+        (path === "/submissions"
+          ? " The submission may have been saved. No automatic retry was sent."
+          : " Please try again."),
+    );
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const savedId = /^\/api\/submissions\/([1-9]\d*)$/.exec(
+      response.headers.get("Location") ?? "",
+    )?.[1];
+    throw new RequestFailure(
+      messages[data?.error?.code] ?? "Service error (" + response.status + ").",
+      response.status,
+      savedId,
+    );
+  }
+  return response.json();
+}
