@@ -62,7 +62,13 @@ export function loginRouter(config: Config, repositories: ReadRepositories) {
       token,
       tokenType: "Bearer",
       expiresIn: TOKEN_TTL_SECONDS,
-      user: { id: user.id, email },
+      user: {
+        id: user.id,
+        email,
+        ...(user.role === "student" || user.role === "instructor"
+          ? { role: user.role }
+          : {}),
+      },
     });
   });
   return router;
