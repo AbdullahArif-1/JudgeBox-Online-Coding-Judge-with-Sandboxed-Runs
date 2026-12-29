@@ -34,19 +34,21 @@ node db/demo-labs.mjs
 
 This explicit demo command writes simulated outcomes. Never run it against live accounts. It preserves the original student@example.test and Echo seed. The added accounts are student-a@example.test, student-b@example.test and instructor@example.test. The demo password is shared only for this disposable fixture.
 
-| Account | Lab 1 Echo | Lab 1 practice | Lab 2 Echo | Expected lab 1 | SQLite simulation |
+| Account | Lab 1 Echo | Lab 1 practice | Lab 2 Echo | Expected lab 1 | PostgreSQL CI |
 | --- | --- | --- | --- | --- | --- |
 | Student B | Accepted | Accepted | — | 2 | 2 |
 | Student A | Accepted twice | Wrong Answer, Time Limit Exceeded, pending | Accepted | 1 | 1 |
 | Instructor | — | Accepted | — | Excluded | Excluded |
 
-Expected public response (also observed in the SQLite simulation)
+Public projection observed in PostgreSQL CI
 
 ```json
 {"entries":[{"rank":1,"displayName":"Student B","score":2},{"rank":2,"displayName":"Student A","score":1}]}
 ```
 
-The Lab results workflow runs the real PostgreSQL suites and compares output before and after a container restart without reseeding after restart. The browser job uses intercepted responses and uploads a 390 px phone screenshot. Verify the integrated Compose app, actual login, judge, navigation and screenshot with the release owner separately. The local preview did not run PostgreSQL, Docker or the Linux judge.
+The Lab results workflow runs the real PostgreSQL suites and compares output before and after a container restart without reseeding after restart. The browser job uses intercepted responses and uploads a 390 px phone screenshot. Verify the integrated Compose app, actual login, judge, navigation and screenshot with the release owner separately. [Run 52516106713](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/actions/runs/52516106713) at 5d46618 passed 33 backend tests, nine database tests and one Express student denial test. Migration and seed reruns preserved the fixture. Restarting PostgreSQL 16 and reading without reseeding produced the same two rows. Verdicts in this dataset are simulated and stored in real PostgreSQL.
+
+![390-pixel Chromium viewport with simulated leaderboard data](evidence/sprint-3/lab-phone.png)
 
 ## Viva
 

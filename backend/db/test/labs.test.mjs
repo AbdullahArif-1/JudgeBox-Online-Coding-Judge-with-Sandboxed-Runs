@@ -8,6 +8,10 @@ import { seedLabs, record, echoBody } from "../seed/labs.mjs";
 import { createPostgresRepositories } from "../../dist/repositories/postgres.js";
 import { publication } from "../../dist/services/publication.js";
 import { createApp } from "../../dist/app.js";
+import express from "express";
+import { authenticate, loginRouter } from "../../dist/auth/index.js";
+import { leaderboardRouter } from "../../dist/routes/leaderboard.js";
+import { errorHandler } from "../../dist/middleware/errors.js";
 import { once } from "node:events";
 
 test("isolated lab fixture, private history, persistence and instructor publication", async (t) => {
@@ -41,6 +45,31 @@ test("isolated lab fixture, private history, persistence and instructor publicat
   const { a, b, teacher, second } = await seedLabs(pool, password);
   assert.deepEqual(await repo.getLeaderboard(2), [{ rank: 1, displayName: "Student A", score: 1 }]);
   assert.equal(await repo.getLeaderboard(3), null);
+  // Exercise the exported router with real login and PostgreSQL, without
+  // editing the release owner's shared app registration.
+  const config = { key: randomBytes(32) };
+  const app = express();
+  app.use("/api/auth", loginRouter(config, repo));
+  app.use("/api/leaderboard", authenticate(config), leaderboardRouter(repo));
+  app.use(errorHandler);
+  const listener = app.listen(0, "127.0.0.1");
+  t.after(() => new Promise(resolve => listener.close(resolve)));
+  await once(listener, "listening");
+  const base = "http://127.0.0.1:" + listener.address().port + "/api";
+  const session = await fetch(base + "/auth/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "student-a@example.test", password }),
+  });
+  assert.equal(session.status, 200);
+  const bearer = (await session.json()).token;
+  const standings = async () => {
+    const res = await fetch(base + "/leaderboard?labId=1", {
+      headers: { Authorization: "Bearer " + bearer },
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.deepEqual(await standings(), { entries: expected });
   const history = await repo.listOwnedSubmissions(a);
   const theirs = await repo.listOwnedSubmissions(b);
   assert.equal(history.length, 6);
@@ -58,7 +87,7 @@ test("isolated lab fixture, private history, persistence and instructor publicat
   const student = await repo.findUserByEmail("student@example.test");
   await pool.query("UPDATE users SET display_name='Student C' WHERE id=$1", [student.id]);
   await record(repo, student.id, second, "Accepted");
-  for (let i = 0; i < 3; i++) assert.deepEqual(await repo.getLeaderboard(1), [
+  for (let i = 0; i < 3; i++) assert.deepEqual((await standings()).entries, [
     { rank: 1, displayName: "Student A", score: 2 },
     { rank: 1, displayName: "Student B", score: 2 },
     { rank: 3, displayName: "Student C", score: 1 },
