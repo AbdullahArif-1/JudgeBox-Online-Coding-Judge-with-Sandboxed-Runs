@@ -57,3 +57,7 @@ For the merged Sprint 1 prototype, use `cd frontend`, `npm ci` and `npm run dev 
 The public repository contains a trusted-fixture demonstration. Compilers may spawn helpers. The registered execution fixtures must terminate without spawning descendants. The terminal protocol returns bounded output and a verdict for each job ID. Address-space enforcement alone cannot establish a Memory Limit Exceeded verdict. See the [LMS evidence](docs/evidence/sprint-1/README.md).
 
 The [requirements tracker](docs/requirements.md) uses the lead's provisional requirements until the teacher handbook is available. See the [backlog](docs/backlog.md), [test procedures](docs/testing.md), [AI disclosure](docs/ai-usage.md) and [contribution workflow](docs/team-workflow.md). Changes use owner branches, Linux verification and teammate review.
+
+## Sprint 3 and 4 assistance
+
+OpenAI Codex assisted Abdullah Arif with instructor publication, compiler and runner cleanup, the Linux demonstration, tests, viva notes and live routing. Zain?s PostgreSQL and leaderboard changes are a separate dependency. Independent review is pending.

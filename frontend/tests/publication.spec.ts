@@ -194,3 +194,20 @@ test("network and API failures preserve entries, expiry clears the session", asy
   await expect(page.getByRole("alert")).toContainText("session expired");
   await expect(page.getByLabel("Problem title")).toHaveCount(0);
 });
+
+test("student opens live leaderboard and returns to login on expiry", async ({ page }) => {
+  let expired = false;
+  await page.route("**/api/leaderboard?*", (route) => {
+    expect(route.request().headers().authorization).toBe("Bearer test-session");
+    return expired
+      ? route.fulfill({ status: 401, json: {} })
+      : route.fulfill({ json: { entries: [{ rank: 1, displayName: "Lab winner", score: 2 }] } });
+  });
+  await signIn(page, "student");
+  await page.getByRole("navigation").getByText("Leaderboard").click();
+  await expect(page.getByText("Lab winner")).toBeVisible();
+  expired = true;
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText(/session expired/)).toBeVisible();
+  await expect(page.getByText("Lab winner")).toHaveCount(0);
+});
