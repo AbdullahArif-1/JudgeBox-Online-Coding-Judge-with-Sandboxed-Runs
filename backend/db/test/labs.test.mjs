@@ -92,6 +92,7 @@ test("isolated lab fixture, private history, persistence and instructor publicat
     { rank: 1, displayName: "Student B", score: 2 },
     { rank: 3, displayName: "Student C", score: 1 },
   ]);
+  t.diagnostic(JSON.stringify({ ties: await standings() }));
   await pool.query("UPDATE problems SET published=false WHERE id=$1", [second]);
   assert.ok(!(await repo.listProblems()).some(p => p.id === second));
   assert.equal(await repo.getPublicProblem(second), null);
@@ -110,17 +111,25 @@ test("isolated lab fixture, private history, persistence and instructor publicat
     body: JSON.stringify(body),
   });
   const login = await post("auth/login", { email: "instructor@example.test", password });
-  const { token } = await login.json();
+  const { token, user } = await login.json();
+  assert.equal(user.role, "instructor");
+  assert.equal((await repo.findUserById(user.id)).role, "instructor");
   const response = await post("problems", echoBody, token);
   assert.equal(response.status, 201);
   const { problem } = await response.json();
   assert.equal((await repo.getPublicProblem(problem.id)).exampleInput, "hello");
   assert.equal((await repo.getJudgeProblem(problem.id, "cpp")).fixtureId, 2);
   assert.equal((await repo.getJudgeProblem(problem.id, "c")).fixtureId, 1);
+  const counts = async () => (await pool.query(`SELECT
+    (SELECT count(*) FROM problems)::int AS problems,
+    (SELECT count(*) FROM test_cases)::int AS cases`)).rows[0];
+  const countsBefore = await counts();
   const before = await repo.listProblems();
   await pool.query("ALTER TABLE test_cases ADD CONSTRAINT reject_new CHECK (language <> 'cpp') NOT VALID");
   await assert.rejects(repo.publishProblem(publication(echoBody, teacher)), { code: "23514" });
   assert.deepEqual(await repo.listProblems(), before);
+  assert.deepEqual(await counts(), countsBefore);
+  t.diagnostic(JSON.stringify({ rollback: countsBefore, after: await counts() }));
   await pool.query("UPDATE users SET role='student' WHERE id=$1", [teacher]);
   await assert.rejects(repo.publishProblem(publication(echoBody, teacher)), { code: "FORBIDDEN" });
   assert.equal((await post("problems", echoBody, token)).status, 403);

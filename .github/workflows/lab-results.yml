@@ -34,19 +34,21 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           export DEMO_PASSWORD="$(openssl rand -hex 18)"
-          node db/demo-labs.mjs > "$RUNNER_TEMP/before"
+          node db/demo-labs.mjs
+          make -C .. build/judged
+          coproc JUDGE { exec env -i PATH="$PATH" ../build/judged ../examples; }
+          judge_pid=$JUDGE_PID
+          trap 'kill -TERM "$judge_pid" 2>/dev/null || true; wait "$judge_pid" || true' EXIT
+          read -r -t 10 JUDGE_SOCKET <&"${JUDGE[0]}"
+          test -S "$JUDGE_SOCKET"
+          export JUDGE_SOCKET
+          node db/verify-live.mjs submit > "$RUNNER_TEMP/before"
           docker restart "$DB_CONTAINER"
           for i in {1..30}; do
             docker exec "$DB_CONTAINER" pg_isready -U postgres && break
             sleep 1
           done
-          node --input-type=module <<'JS' > "$RUNNER_TEMP/after"
-          import { openDatabase } from "./db/connection.mjs";
-          import { createPostgresRepositories } from "./dist/repositories/postgres.js";
-          const pool = openDatabase(process.env.TEST_DATABASE_URL);
-          console.log(JSON.stringify(await createPostgresRepositories(pool).getLeaderboard(1)));
-          await pool.end();
-          JS
+          node db/verify-live.mjs reopen > "$RUNNER_TEMP/after"
           diff -u "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
           cat "$RUNNER_TEMP/after"
   lab-browser:

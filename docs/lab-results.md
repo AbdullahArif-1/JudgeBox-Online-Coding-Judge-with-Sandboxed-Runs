@@ -53,3 +53,11 @@ The Lab results workflow runs the real PostgreSQL suites and compares output bef
 ## Viva
 
 Counting submissions rewards repeated attempts. Counting distinct accepted problem IDs within each student's lab counts the work solved. Ranking uses score alone so the display order cannot break a tie.
+
+## Final verification on the feature branch
+
+The Lab results workflow now goes beyond the simulated seed. Its test-only Express listener binds to loopback and mounts the exported router alongside the team's API. It runs the current Linux judge on a private Unix socket with the approved C Echo file. The instructor publishes Live Echo verification. While hidden, the exercise must reject listing, detail and submission access without allocating a job. After publication, A solves it twice. The first solve raises A from 1 to 2 and the repeat keeps A at 2. B stays at 2. Only A has a point in lab 2. The workflow restarts PostgreSQL, starts a fresh API process, signs in again and compares the exercise, both history rows and both leaderboards without reseeding or rejudging. The original demo scores above describe the starting state.
+
+Run the workflow on a disposable Linux runner with PostgreSQL 16, Node 24 and the reviewed examples. The exact build, daemon cleanup and restart commands are in [.github/workflows/lab-results.yml](../.github/workflows/lab-results.yml). The snapshot uses the setup database account. The release team still needs to test the runtime grants, central registration and actual browser flow on the shared candidate. The browser test uses intercepted responses for both labs and the 1, 1, 3 tie. See the [OS test guide](../tests/limits_verdict/README.md) for the separate kernel measurements and practice edit.
+
+OpenAI Codex assisted with the code, tests, documentation and CI verification. Independent human review remains with Abdullah.

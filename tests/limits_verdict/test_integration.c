@@ -30,6 +30,7 @@ static void passed(const char *description)
 {
     groups++;
     printf("PASS integration: %s\n", description);
+    /* ECHILD confirms the runner reaped every direct child. */
     CHECK(waitpid(-1, NULL, WNOHANG) == -1 && errno == ECHILD);
 }
 
@@ -83,6 +84,9 @@ static void output_and_status(void)
     result = run_input(input, sizeof(input), &normal_limits);
     CHECK(result.out.len == sizeof(input) - 1);
     CHECK(jb_classify(JB_OK, &built, &result, input + 1, sizeof(input) - 1) == JB_ACCEPTED);
+    const unsigned char mismatch[] = {'A', 0, 'C', '\n', 0xff};
+    CHECK(jb_classify(JB_OK, &built, &result, mismatch, sizeof(mismatch)) == JB_WRONG_ANSWER);
+    passed("equal length, one changed byte after NUL gives Wrong Answer");
     passed("embedded NUL and non-ASCII bytes remain length-delimited");
 
     result = run_input(NULL, 0, &normal_limits);
@@ -148,6 +152,17 @@ static void resource_and_deadline(void)
            (unsigned long long)result.process.elapsed_ms, (unsigned long long)outside_ms,
            (unsigned long long)(result.process.user_us + result.process.system_us));
     passed("sleeping child reaches the 60 ms monotonic wall deadline and is reaped");
+
+    /* Reuse the same compiled program and policy immediately after the kill. */
+    result = run_mode('N', &normal_limits);
+    expect_exit(&result, 0);
+    CHECK(!result.process.deadline_expired);
+    CHECK(jb_classify(JB_OK, &built, &result, (const unsigned char *)"ok\n", 3) == JB_ACCEPTED);
+    printf("  Recovery evidence: exit=0 elapsed_ms=%llu CPU_us=%llu max_rss_kib=%llu\n",
+           (unsigned long long)result.process.elapsed_ms,
+           (unsigned long long)(result.process.user_us + result.process.system_us),
+           (unsigned long long)result.process.max_rss_kib);
+    passed("normal job accepted immediately after wall deadline");
 
     result = run_mode('W', &normal_limits);
     expect_exit(&result, 0);
