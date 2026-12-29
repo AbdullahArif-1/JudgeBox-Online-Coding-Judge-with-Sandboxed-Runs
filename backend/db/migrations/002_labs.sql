@@ -6,7 +6,9 @@ INSERT INTO labs VALUES (1, 'Lab 1'), (2, 'Lab 2');
 
 ALTER TABLE users
   ADD COLUMN role text NOT NULL DEFAULT 'student' CHECK (role IN ('student','instructor')),
-  ADD COLUMN display_name text CHECK (display_name ~ '^[A-Za-z0-9 _-]{1,48}$' AND btrim(display_name) <> '');
+  ADD COLUMN display_name text NOT NULL
+    DEFAULT ('Student ' || left(gen_random_uuid()::text, 8))
+    CHECK (display_name ~ '^[A-Za-z0-9 _-]{1,48}$' AND btrim(display_name) <> '');
 
 ALTER TABLE problems
   ADD COLUMN lab_id bigint NOT NULL DEFAULT 1 REFERENCES labs(id),

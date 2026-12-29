@@ -56,11 +56,12 @@ test("isolated lab fixture, private history, persistence and instructor publicat
   }
   await record(repo, a, second, "Accepted");
   const student = await repo.findUserByEmail("student@example.test");
+  await pool.query("UPDATE users SET display_name='Student C' WHERE id=$1", [student.id]);
   await record(repo, student.id, second, "Accepted");
   for (let i = 0; i < 3; i++) assert.deepEqual(await repo.getLeaderboard(1), [
     { rank: 1, displayName: "Student A", score: 2 },
     { rank: 1, displayName: "Student B", score: 2 },
-    { rank: 3, displayName: "Student " + student.id, score: 1 },
+    { rank: 3, displayName: "Student C", score: 1 },
   ]);
   await pool.query("UPDATE problems SET published=false WHERE id=$1", [second]);
   assert.ok(!(await repo.listProblems()).some(p => p.id === second));

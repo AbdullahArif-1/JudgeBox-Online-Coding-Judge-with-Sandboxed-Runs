@@ -87,7 +87,7 @@ export function labRepositories(rows: Rows): LabRepositories {
       // LEFT JOIN distinguishes a valid empty lab from an unknown lab.
       const result = await rows<Entry | { rank: null }>(
         `WITH scores AS (
-           SELECT u.id, COALESCE(u.display_name, 'Student ' || u.id) AS alias,
+           SELECT u.id, u.display_name AS alias,
                   count(DISTINCT s.problem_id)::float8 AS score
            FROM problems p JOIN submissions s ON s.problem_id=p.id
            JOIN users u ON u.id=s.user_id
