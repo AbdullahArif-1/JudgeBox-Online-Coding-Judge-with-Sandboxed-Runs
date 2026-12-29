@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Heading, Mark } from "./ui";
 import { Leaderboard } from "./Leaderboard";
+import { SubmissionHistory } from "./SubmissionHistory";
 import { Publish } from "./Publish";
 import { explain, request, RequestFailure } from "./api";
 import type { Detail, Language, Problem, Session, Submission } from "./api";
@@ -114,7 +115,7 @@ function Login({
   );
 }
 
-function Result({ row }: { row: Submission }) {
+export function Result({ row }: { row: Submission }) {
   const verdict =
     row.status === "completed"
       ? row.verdict
@@ -134,6 +135,7 @@ function Result({ row }: { row: Submission }) {
           {verdict}
         </strong>
         <span>Submission #{row.id}</span>
+        <span>Problem {row.problemId}</span>
         <span>{row.language === "cpp" ? "C++" : "C"}</span>
       </div>
       {row.status === "completed" && (
@@ -275,7 +277,7 @@ function Lab({
     });
   }
   function submit() {
-    if (!problem || busy) return;
+    if (!problem || busy || pending.current) return;
     setSaved("");
     void perform("Judging on Linux…", async () => {
       if (!source.trim())
@@ -304,6 +306,7 @@ function Lab({
         "/submissions/" + id,
         token,
       );
+      if (String(result.submission.id) !== id) throw new Error();
       setRow(result.submission);
     });
   }
@@ -514,6 +517,7 @@ function Lab({
                 </form>
                 {row && <Result row={row} />}
               </section>
+              <SubmissionHistory token={token} open={records} busy={!!busy} onExpired={expire} />
             </>
           )}
           {page === "workspace" && problem && (
@@ -598,13 +602,18 @@ function Lab({
                     <button
                       className="btn primary"
                       disabled={!!busy}
-                      onClick={submit}
+                      onClick={(e) => { if (e.detail < 2) submit(); }}
                     >
                       <Send />
                       Submit solution
                     </button>
                   </div>
                   {row && <Result row={row} />}
+                  {error && !saved && (
+                    <button className="saved text-btn" disabled={!!busy} onClick={() => records("")}>
+                      Check saved submissions
+                    </button>
+                  )}
                   {saved && (
                     <button
                       type="button"
@@ -612,7 +621,7 @@ function Lab({
                       className="saved text-btn"
                       onClick={() => records(saved)}
                     >
-                      View saved submission #{saved}
+                      {row?.status === "pending" || error ? "Check status of" : "View saved"} submission #{saved}
                     </button>
                   )}
                 </section>
