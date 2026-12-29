@@ -621,7 +621,7 @@ function Lab({
                       className="saved text-btn"
                       onClick={() => records(saved)}
                     >
-                      {row?.status === "pending" || error ? "Check status of" : "View saved"} submission #{saved}
+                      View saved submission #{saved}
                     </button>
                   )}
                 </section>

@@ -115,7 +115,7 @@ test("validation preserves edited C, timeout checks the allocated ID without rep
   await expect(page.getByLabel("Editor language")).toHaveValue("c");
   await page.getByText("Restore source").click();
   await page.getByText("Submit solution").click();
-  await page.getByText("Check status of submission #80").click();
+  await page.getByText("View saved submission #80").click();
   await expect(page.getByLabel("Submission result")).toContainText("Pending");
   const c = readFileSync("src/echo.c", "utf8");
   expect(bodies).toEqual(["//review" + c, c]);
