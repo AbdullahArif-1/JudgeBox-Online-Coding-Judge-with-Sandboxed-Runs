@@ -170,6 +170,9 @@ static void policy_and_interrupts(void)
     CHECK(alarms && r.process.waited && r.process.deadline_expired);
     CHECK(WIFSIGNALED(r.process.wait_status) && WTERMSIG(r.process.wait_status) == SIGKILL);
     CHECK(r.process.elapsed_ms >= limits.wall_ms);
+    CHECK(waitpid(-1, NULL, WNOHANG) == -1 && errno == ECHILD);
+    run((const unsigned char *)"F", 1, &r);
+    expect_exit(&r, 0);
     limits = (jb_limits){.memory_kib = 1};
     policy = (jb_policy){.child_setup = deny_setup};
     CHECK(jb_run(built.program, NULL, 0, &limits, &policy, &r) == JB_SYSTEM);
@@ -217,6 +220,8 @@ static void invalid_arguments(void)
 
 int main(void)
 {
+    /* Do not copy buffered test output into forked children. */
+    CHECK(setvbuf(stdout, NULL, _IONBF, 0) == 0);
     CHECK(atexit(cleanup) == 0);
     int baseline = descriptor_count();
     echoes();
