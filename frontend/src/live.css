@@ -29,6 +29,8 @@
   flex-wrap: wrap;
 }
 .live .console pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 8px 0;
 }
 .live .saved {

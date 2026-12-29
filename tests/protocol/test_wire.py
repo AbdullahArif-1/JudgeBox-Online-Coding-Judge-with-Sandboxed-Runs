@@ -53,6 +53,16 @@ def main():
         fields = [b"JBOX", 1, 1, 1, 0, 0]
         fields[index] = value
         peer(REQ.pack(*fields))
+    # Keep our write end open so only the frame deadline can stop the reader.
+    a, b = socket.socketpair()
+    with a, b, subprocess.Popen(["./build/protocol-peer", str(b.fileno())],
+                                pass_fds=(b.fileno(),)) as child:
+        b.close()
+        start = time.monotonic()
+        a.sendall(REQ.pack(b"JBOX", 1, 1, 1, 42, 2) + b"x")
+        assert child.wait(4) == 1
+        assert time.monotonic() - start >= .9
+        assert a.recv(1) == b""
     peer(b"JBOX")
     peer(REQ.pack(b"JBOX", 1, 1, 1, 0, 2) + b"x")
     for fixture, payload in [(1, b""), (2, b"x\x00y"), (1, b"q" * 32768)]:
@@ -78,6 +88,10 @@ def main():
                 exchange(listener, path, RES.pack(*fields))
             exchange(listener, path, RES.pack(*header) + b"x")
             exchange(listener, path, b"JBOX")
+            exchange(listener, path, b"")
+            # A complete but unrelated response must also fail.
+            exchange(listener, path, RES.pack(b"JBOX", 1, 2, 1, 0, 7, 0, 0))
+            exchange(listener, path, RES.pack(*header) + b"out\x00detail", True, True)
         print("PASS independent peer: exact client request, fragmented binary response, ID, flags, verdict, bounds, truncation, connection failure")
 
 

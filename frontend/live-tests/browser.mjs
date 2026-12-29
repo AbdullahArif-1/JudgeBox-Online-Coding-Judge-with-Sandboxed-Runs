@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const phase = process.argv[2] ?? "submit";
 assert.ok(["submit", "restore", "outage"].includes(phase));
 const password = process.env.DEMO_PASSWORD;
-if (!password) throw new Error("Run demo/prepare.sh and load .env.demo first");
+if (!password) throw new Error("Use demo/e2e.sh with an isolated Compose project");
 const url = "http://127.0.0.1:" + (process.env.DEMO_PORT || 3180);
 const browser = await chromium.launch({
   channel: process.env.JUDGEBOX_BROWSER || "chrome",
@@ -39,10 +39,69 @@ try {
     assert.equal(reply.status(), status);
     return reply;
   };
+  const login = async (alias) => {
+    await page.getByLabel("Email").fill(alias + "@example.test");
+    await page.getByLabel("Password").fill(password);
+    const pending = response("auth/login", "POST");
+    await button("Sign in").click();
+    const { token } = await (await pending).json();
+    assert.ok(token);
+    return { Authorization: "Bearer " + token };
+  };
   await page.goto("/");
   await expect(button("Sign in")).toBeVisible();
   if (phase === "submit") {
     await screenshot("login");
+    await login("instructor");
+    await button("Publish problem").click();
+    const title = "Echo lab " + Date.now();
+    await page.getByLabel("Problem title").fill(title);
+    await page.getByLabel("Example input").fill("hello");
+    await page.getByLabel("Example output").fill("hello");
+    const publication = response("problems", "POST");
+    await page.locator("form button").click();
+    const published = await publication;
+    assert.equal(published.status(), 201);
+    const { problem } = await published.json();
+    await page.getByText("Open published problem").click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await button("Sign out").click();
+    const headers = await login("student-a");
+    const denied = await page.request.post("/api/problems", {
+      headers, data: published.request().postDataJSON(),
+    });
+    assert.equal(denied.status(), 403);
+    await button("Open " + title).press("Enter");
+    await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 30000 });
+    const scores = async () => {
+      const result = await page.request.get("/api/leaderboard?labId=1", { headers });
+      assert.equal(result.status(), 200);
+      return (await result.json()).entries.find(e => e.displayName === "Student A")?.score ?? 0;
+    };
+    const before = await scores();
+    let id;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const reply = await submit(201);
+      const { submission } = await reply.json();
+      id = submission.id;
+      assert.equal(submission.problemId, problem.id);
+      assert.equal(submission.verdict, "Accepted");
+      await expect(page.locator(".result")).toContainText("Submission #" + id);
+      assert.equal(await scores(), before + 1);
+    }
+    await button("Submissions").click();
+    const saved = response("submissions/" + id, "GET");
+    await page.locator(".attempt").filter({ hasText: "#" + id + " " }).click();
+    assert.equal((await (await saved).json()).submission.id, id);
+    await button("Leaderboard").click();
+    await expect(page.getByText("Student A", { exact: true })).toBeVisible();
+    await button("Sign out").click();
+    const other = await login("student-b");
+    assert.equal((await page.request.get("/api/submissions/" + id, { headers: other })).status(), 404);
+    const list = await page.request.get("/api/submissions", { headers: other });
+    assert.equal(list.status(), 200);
+    assert.ok((await list.json()).submissions.every(row => row.id !== id));
+    await button("Sign out").click();
     for (const path of ["problems", "submissions/1"]) {
       assert.equal((await page.request.get("/api/" + path)).status(), 401);
     }

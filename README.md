@@ -1,14 +1,40 @@
 # JudgeBox
 
-**Sprint 3 draft** · [Instructor publishing and integration contract](docs/sprint-3-integration.md). The live form requires an instructor role. The current seed has no instructor and the PostgreSQL publication method is pending. The Sprint 2 demo uses a pinned backend.
+## Live classroom demo
 
-Abdullah used OpenAI Codex to inspect the repository, draft the interface contract, implement the publication route and form, and run tests. Express publication tests inject a repository and browser tests intercept API calls. Linux judge and PostgreSQL regression tests run separately. Successful instructor persistence still needs independent verification.
+Select the integration branch on GitHub, then Code ? Codespaces ? Create codespace. Check your available quota first. Wait for the container setup to finish. From the repository root run
 
-**Sprint 2** · [Start the live React, Express, PostgreSQL and Linux judge demo](docs/live-demo.md) · [OpenAPI reference](docs/openapi.json)
+```sh
+docker compose up
+```
 
-JudgeBox is a Linux terminal prototype for the Operating Systems Lab (CC323L) at the University of Management and Technology, Lahore. Sprint 1 studies how a parent process compiles a controlled C or C++ fixture, redirects its streams and collects its termination status.
+Open **3180** from Ports. Keep visibility **Private** (the Codespaces default). Locally use http://127.0.0.1:3180 with Linux Docker and Compose v2. No host database, .env or manual migrations are required. Only the website binds to loopback. Never share a forwarded URL publicly or run unreviewed code.
 
-Abdullah leads the project and owns compilation and execution. Zain ul Abidin owns limits and verdicts, Mobeen Ahsan owns scheduling and workers, and Shujaan owns sockets and integration. Abdullah has taken over the socket assignment while Shujaan is unavailable. The socket PR records the acting implementer and requests teammate review.
+In a second private terminal, off screen, read the generated classroom password with
+
+```sh
+docker compose run --rm --no-deps -T setup cat /keys/demo
+```
+
+1. Sign in as `instructor@example.test`. Publish a uniquely named Echo problem with matching one-line examples. Open it, note its ID and sign out.
+2. Use `student-a@example.test` and the same password. Open that title, submit the unchanged C or C++ starter and compare the result ID with Submissions. Lab 1 counts each accepted problem once.
+3. Sign out and use `student-b@example.test` to check privacy. Refresh clears the in-memory login. After token expiry, sign in again. These shared credentials are for an isolated instructor-controlled demonstration only.
+
+Compose builds this checkout. Express serves React and the API. Setup migrates PostgreSQL, seeds accounts and Echo without fabricated scores, and grants limited access to judge_api. The application reads only its database and signing secrets. The networkless judge runs as UID 1000 and receives approved fixture IDs through a Unix socket on a shared volume. This is a trusted-fixture lab, not a general sandbox.
+
+### Restart and troubleshooting
+
+```sh
+docker compose ps -a
+docker compose logs --tail 40 setup judge app
+docker compose up -d --build --wait
+docker compose restart app
+docker compose down
+```
+
+Keys and setup should exit successfully. Wait for the database, judge and app health checks. Rebuild after changing source. If 3180 is busy, export DEMO_PORT=3181 before startup and forward that port privately. Keep the data and key volumes together across restarts. If credentials differ, restore the matching volumes or use a new project with `docker compose -p freshlab up` and the same -p option for password retrieval. Avoid volume removal. For an unavailable judge, start it with `docker compose up -d judge` and inspect saved attempts before resubmitting.
+
+Abdullah Arif covered Shujaan?s remaining Sprint 3 and 4 integration work during his absence. OpenAI Codex assisted with source inspection, implementation, tests, CI and the [OS viva guide](docs/viva/shujaan.md). Earlier sprint records describe their original scope.
 
 ## Problem and objective
 
@@ -42,7 +68,7 @@ make memcheck
 
 Docker Engine with the Compose plugin can run the same suite from this checkout. Use `docker compose build core-dev` followed by `docker compose run --rm -T core-dev bash -ec 'make clean && make test && make demo && make memcheck'`. The [presentation guide](docs/sprint-demo.md) includes manual CLI requests and process inspection.
 
-For the merged Sprint 1 prototype, use `cd frontend`, `npm ci` and `npm run dev -- --port 5173 --strictPort`, then open http://127.0.0.1:5173. Prototype verdicts and worker measurements are simulated. [Website setup and tests](docs/website.md)
+For the merged Sprint 1 prototype, use `cd frontend`, `npm ci` and `npm run dev -- --mode prototype --port 5173 --strictPort`, then open http://127.0.0.1:5173. Prototype verdicts and worker measurements are simulated. [Website setup and tests](docs/website.md)
 
 ## Repository map and Sprint 1 progress
 

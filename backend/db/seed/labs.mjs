@@ -14,23 +14,7 @@ export async function seedLabs(pool, password = process.env.DEMO_PASSWORD) {
   return transaction(pool, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(270024, 1)");
     const repo = createPostgresRepositories(client);
-    async function account(alias, role = "student") {
-      const email = alias.toLowerCase().replaceAll(" ", "-") + "@example.test";
-      const existing = await repo.findUserByEmail(email);
-      if (existing) {
-        if (existing.role !== role || !(await compare(password, existing.passwordHash)))
-          throw new Error("Demo account mismatch");
-        return existing.id;
-      }
-      const { rows: [row] } = await client.query(
-        "INSERT INTO users(email,password_hash,role,display_name) VALUES ($1,$2,$3,$4) RETURNING id::float8",
-        [email, await hash(password, 12), role, alias],
-      );
-      return row.id;
-    }
-    const a = await account("Student A");
-    const b = await account("Student B");
-    const teacher = await account("Instructor", "instructor");
+    const { a, b, teacher } = await seedAccounts(client, password);
     const { rows: [echo] } = await client.query("SELECT id::float8 FROM problems WHERE slug='echo' AND published");
     if (!echo) throw new Error("Seed Echo first");
     const { rows: prior } = await client.query(
@@ -67,4 +51,27 @@ export async function record(repo, userId, problemId, verdict) {
     stdoutTruncated: false, stderrTruncated: false,
   });
   return id;
+}
+
+// Shared by the live setup and the disposable scoring fixture.
+export async function seedAccounts(client, password) {
+  const repo = createPostgresRepositories(client);
+  async function account(alias, role = "student") {
+    const email = alias.toLowerCase().replaceAll(" ", "-") + "@example.test";
+    const existing = await repo.findUserByEmail(email);
+    if (existing) {
+      if (existing.role !== role || !(await compare(password, existing.passwordHash)))
+        throw new Error("Demo account mismatch");
+      return existing.id;
+    }
+    const { rows: [row] } = await client.query(
+      "INSERT INTO users(email,password_hash,role,display_name) VALUES ($1,$2,$3,$4) RETURNING id::float8",
+      [email, await hash(password, 12), role, alias],
+    );
+    return row.id;
+  }
+  const a = await account("Student A");
+  const b = await account("Student B");
+  const teacher = await account("Instructor", "instructor");
+  return { a, b, teacher };
 }
