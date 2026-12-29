@@ -62,7 +62,7 @@ test("concurrent migration and seed reruns preserve identities, hash and row cou
     await pool.query(`SELECT (SELECT count(*) FROM schema_migrations)::int migrations,
     (SELECT count(*) FROM users)::int users, (SELECT count(*) FROM problems)::int problems,
     (SELECT count(*) FROM test_cases)::int cases`);
-  assert.deepEqual(counts, { migrations: 1, users: 1, problems: 1, cases: 2 });
+  assert.deepEqual(counts, { migrations: 2, users: 1, problems: 1, cases: 2 });
   assert.deepEqual(await repos.findUserByEmail(demoEmail), user);
   assert.deepEqual(await repos.listProblems(), [problem]);
   assert.match(user.passwordHash, /^\$2[aby]\$12\$/);
@@ -76,6 +76,7 @@ test("public projections and private per-language fixture mapping", async () => 
   assert.deepEqual(await repos.findUserById(user.id), {
     id: user.id,
     email: demoEmail,
+    role: "student",
   });
   assert.deepEqual(Object.keys(problem).sort(), ["id", "title"]);
   assert.deepEqual(
@@ -99,9 +100,9 @@ test("public projections and private per-language fixture mapping", async () => 
 });
 
 test("foreign keys, normalized unique email and hash-only storage", async () => {
+  await assert.rejects(attempt({ problemId: 4294967295 }), { code: "NOT_FOUND" });
   for (const invalid of [
     { userId: 4294967295 },
-    { problemId: 4294967295 },
     { language: "js" },
     { sourceSha256: "0".repeat(64) },
   ]) {
