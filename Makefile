@@ -10,7 +10,7 @@ POOL = $(addprefix $(POOL_DIR)/core/src/,queue.c worker.c)
 MODULES = $(ENGINE) $(POLICY) $(POOL)
 HEADER = core/include/judge.h
 LOCAL = core/src/transport.h
-SERVER = core/src/server.c core/src/main.c core/src/fixture.c
+SERVER = core/src/sandbox.c core/src/submission.c core/src/server.c core/src/main.c core/src/fixture.c
 FULL = $(if $(filter-out $(wildcard $(MODULES)),$(MODULES)),,yes)
 .PHONY: all clean test test-protocol test-compiler test-queue test-limits test-system test-integration memcheck memcheck-system demo check-headers
 

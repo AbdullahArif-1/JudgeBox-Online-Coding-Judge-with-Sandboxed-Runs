@@ -28,7 +28,8 @@ jb_error jb_queue_create(size_t capacity, jb_queue **out)
 jb_error jb_queue_push(jb_queue *queue, const jb_job *job)
 {
     if (!queue || !job || job->fixture_id == 0 ||
-        (job->language != JB_C && job->language != JB_CPP) || job->input_len > JB_INPUT_MAX)
+        (job->language != JB_C && job->language != JB_CPP) || job->input_len > JB_INPUT_MAX ||
+        job->source_len > JB_SOURCE_MAX)
         return JB_INVALID;
     if (queue->size == queue->capacity)
         return JB_FULL;
