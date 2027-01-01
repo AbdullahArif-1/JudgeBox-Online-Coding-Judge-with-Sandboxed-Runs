@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
+  Trophy,
   CircleCheck,
   CircleAlert,
   ChevronRight,
@@ -19,6 +20,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Heading, Mark } from "./ui";
+import { Leaderboard } from "./Leaderboard";
 import { Publish } from "./Publish";
 import { explain, request, RequestFailure } from "./api";
 import type { Detail, Language, Problem, Session, Submission } from "./api";
@@ -33,6 +35,7 @@ const Editor = lazy(() => import("./Editor"));
 const fixtures = { c, cpp };
 const publishHash = "#/instructor/publish";
 const titles = {
+  leaderboard: "Leaderboard",
   publish: "Publish problem",
   catalogue: "Problem catalogue",
   workspace: "Coding workspace",
@@ -160,6 +163,7 @@ function Lab({
   session: Session;
   leave: (expired: boolean) => void;
 }) {
+  const expire = useCallback(() => leave(true), [leave]);
   const instructor = session.user.role === "instructor";
   const [page, setPage] = useState<keyof typeof titles>(
     instructor && location.hash === publishHash ? "publish" : "catalogue",
@@ -327,6 +331,18 @@ function Lab({
             <BookOpen size={17} />
             Problems
           </button>
+          <button
+            className={"nav-item " + (page === "leaderboard" ? "active" : "")}
+            disabled={!!busy}
+            onClick={() => {
+              setMenu(false);
+              setError("");
+              setPage("leaderboard");
+            }}
+          >
+            <Trophy size={17} />
+            Leaderboard
+          </button>
           {instructor && (
             <button
               className={"nav-item " + (page === "publish" ? "active" : "")}
@@ -415,6 +431,9 @@ function Lab({
             <p className="inline-error" role="alert">
               {error}
             </p>
+          )}
+          {page === "leaderboard" && (
+            <Leaderboard token={token} onExpired={expire} />
           )}
           {page === "publish" && instructor && (
             <Publish

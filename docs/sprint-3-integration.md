@@ -1,5 +1,34 @@
 # Sprint 3 integration contract for review
 
+## Live integration update over #39
+
+This update supersedes the planning notes below. Branch feat/abdullah-live-labs targets feat/38-lab-leaderboard at f385e22. Keep #37 independent. Both roles can open Leaderboard from Primary navigation. Express authenticates GET /api/leaderboard?labId=1 before calling the injected repository. The component uses the existing client, session token and expiry callback. Its cleanup ignores late responses. Logout unmounts the session. Instructor publication still opens the returned problem in the workspace. Saved ID lookup remains available.
+
+- Mobeen owns the pending GET /api/submissions list and history UI described below. No history link until those exist.
+- Shujaan should use the current source in Compose and verify runtime grants with Zain, responsive layout, shared client and Codespaces. No shared CSS or client edits here.
+- Zain supplies trusted roles, storage, published-only reads and lab scoring. Lab 1 receives Echo publications. Equal scores share ranks with gaps. Independent review requested.
+
+### Verification on a disposable PostgreSQL 16 container
+
+Installed dependencies with `npm ci --ignore-scripts --offline --no-audit` in backend, backend/db and frontend. From backend in Linux with a disposable TEST_DATABASE_URL and random DEMO_PASSWORD, ran the following commands. The daemon used its private socket exported as JUDGE_SOCKET.
+
+```sh
+make -C .. build/judged
+npm run build
+npm --prefix db test
+node --test test/publication/postgres.test.js
+node db/demo-labs.mjs
+node db/check.mjs submit
+node db/check.mjs reopen
+npm test
+```
+
+check.mjs was a temporary copy of db/verify-live.mjs with its extra leaderboard mount removed. It checked anonymous 401, student 403, invalid configuration 400, unchanged counts, student catalogue visibility and a detail field allowlist. Real instructor login created ID 4. Hiding it blocked detail and submission. Two approved C Echo jobs (10 and 11) were Accepted and scored once. A fresh API process read the same results. Seed scores are simulated. The separate constraint failure test retained four problems and eight cases. All 10 database tests, one PostgreSQL route test and 34 backend tests passed. An earlier fragmented reply test timed out under load and passed unchanged on rerun.
+
+From frontend, `npm run build:live`, `npm run lint` and `npm test -- tests/publication.spec.ts tests/leaderboard.spec.ts` passed. Ten Playwright tests used intercepted API responses. Vite warned about the existing editor chunk. Full browser to Compose testing and Codespaces remain pending.
+
+## Original planning record
+
 Base `main` / v0.2 at `df251b5024d47e5309d1a0a58e3280a03c01ef12`. See the [Sprint 2 reference](openapi.json) for the deployed demo shape. This document covers the branch changes and proposals. The demo image still builds its backend from pinned Sprint 2 archives. Shujaan needs to use the reviewed current tree for both the app and verification before this can ship.
 
 ## Live screens and operations
