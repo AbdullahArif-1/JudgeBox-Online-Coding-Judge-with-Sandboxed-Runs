@@ -1,0 +1,77 @@
+name: Lab results
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lab-results:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 5s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres:disposable@127.0.0.1:5432/postgres
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npm --prefix db ci --ignore-scripts
+      - run: npm test
+      - run: npm --prefix db test && node --test test/publication/postgres.test.js
+      - name: Compare saved scores across a database restart
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          export DEMO_PASSWORD="$(openssl rand -hex 18)"
+          node db/demo-labs.mjs
+          make -C .. build/judged
+          coproc JUDGE { exec env -i PATH="$PATH" ../build/judged ../examples; }
+          judge_pid=$JUDGE_PID
+          trap 'kill -TERM "$judge_pid" 2>/dev/null || true; wait "$judge_pid" || true' EXIT
+          read -r -t 10 JUDGE_SOCKET <&"${JUDGE[0]}"
+          test -S "$JUDGE_SOCKET"
+          export JUDGE_SOCKET
+          node db/verify-live.mjs submit > "$RUNNER_TEMP/before"
+          docker restart "$DB_CONTAINER"
+          for i in {1..30}; do
+            docker exec "$DB_CONTAINER" pg_isready -U postgres && break
+            sleep 1
+          done
+          node db/verify-live.mjs reopen > "$RUNNER_TEMP/after"
+          diff -u "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          cat "$RUNNER_TEMP/after"
+  lab-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck && npm run lint
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/leaderboard.spec.ts
+        env:
+          JUDGEBOX_BROWSER: chromium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard-phone-simulated
+          path: frontend/test-results/lab-phone.png
+          if-no-files-found: error

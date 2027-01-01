@@ -14,17 +14,24 @@ bash tests/limits_verdict/run.sh
 
 The independent runner compiles with C17, `-Wall -Wextra -Wpedantic -Werror`, and runs the policy unit tests, verdict table and actual kernel resource tests. It uses private temporary build storage, removes that storage at exit, and bounds test processes with GNU `timeout`. It needs GCC, Bash and coreutils; it adds no library dependencies. `CC` can select another compatible compiler executable.
 
-The foundation branch does not contain the compiler or runner implementations. This is printed as an explicit integration **SKIP**, not a pass. Review the dependency sources, then use a checkout containing Abdullah's implementation:
+## Final viva on the integrated Linux sources
 
-```sh
-git fetch origin
-git worktree add --detach ../JudgeBox-engine c51cd306f726b2bc9978a8921d095e5d5be27042
-bash tests/limits_verdict/run.sh --engine-dir ../JudgeBox-engine
-```
+Run `git rev-parse HEAD` and compare with the team's revision. Run `make test-limits` at the root. The compiler and runner must be present for the integration groups. A skipped integration suite does not establish a real verdict.
 
-The pinned commit belongs to [PR #16](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/pull/16). The script checks that both checkouts have identical public headers, then links those existing compiler/runner sources with this contribution. It does not copy, edit or merge them into this branch. When both modules are integrated into the current checkout, the script runs integration automatically.
+| Evidence | Reason | Verdict |
+| --- | --- | --- |
+| The compiler rejects fixtures/invalid.c | No executable is available | Compilation Error |
+| C probe reaches its soft CPU cap | Linux delivers SIGXCPU | Time Limit Exceeded |
+| W sleeps 300 ms under a 60 ms deadline | The parent records expiry and kills the child | Time Limit Exceeded |
+| R exits with 7, or S ends on SIGTERM | The run did not exit successfully | Runtime Error |
+| E echoes bytes containing NUL and one later byte differs | The lengths match but memcmp finds a difference | Wrong Answer |
+| N prints `ok\n` with exit 0 after the timeout | All three bytes match | Accepted |
 
-The shared Makefile and CI remain owned by Shujaan. No `test-limits` target was added. Their current foundation checks do not execute this suite; Shujaan can add `bash tests/limits_verdict/run.sh` to the approved build/CI integration after review.
+The child applies the CPU and address space limits before execvp. The parent drains pipes with poll, checks CLOCK_MONOTONIC and calls wait4 for termination and usage. It reaps the child before the next job. A generic kill signal alone gives no reliable memory diagnosis.
+
+One local Linux run of this revision measured SIGXCPU at 1,235 ms elapsed and 1,233,918 µs CPU. The sleeper reached 61 ms with only 1,983 µs CPU. Its immediate normal successor exited 0 in 2 ms with 1,764 µs CPU. The bounded 128 MiB mapping under a 32 MiB address cap reported ENOMEM. The separate VM assessment cases remain unmeasured.
+
+For a safe live edit use a clean disposable worktree. In the first check in `output_and_status` in test_integration.c, change only the expected bytes from `"ok\n"` to `"OK\n"` and the expected verdict from `JB_ACCEPTED` to `JB_WRONG_ANSWER`. Leave the length at 3. Predict the result before running `make test-limits`. Restore just that file in the practice worktree and confirm a clean diff. The synthetic table in test_verdict.c fabricates statuses. The integration suite runs the real compiler and bounded probes.
 
 ## Implementation and units
 
@@ -76,9 +83,9 @@ Comparison uses explicit lengths and `memcmp`, with no trimming or normalization
 | Test file | Kind | Coverage |
 | --- | --- | --- |
 | `test_limits.c` | Unit test with `--wrap=setrlimit` | 74 checks: disabled and NULL settings, CPU/AS arguments, maximum values, syscall failures and inclusive deadline boundaries. No parent resource mutation. |
-| `test_verdict.c` | Table of synthetic Linux result records | 80 cases and all seven supported verdicts, including precedence collisions, invalid lengths, raw statuses, binary data and conservative MLE fallback. |
+| `test_verdict.c` | Table of synthetic Linux result records | 85 cases and all seven supported verdicts, including precedence collisions, invalid lengths, raw statuses, binary data and conservative MLE fallback. |
 | `test_resources.c` | Real fork/exec and kernel enforcement | Six groups: unchanged disabled limits, settings surviving exec, ENOMEM under AS cap, soft CPU signal, hard CPU kill, unchanged parent limits and reaping. |
-| `test_integration.c` | Real compiler/runner dependency | 16 groups: actual compile/run, output policies, CPU/wall limits, resource units, setup/exec failures and cleanup. |
+| `test_integration.c` | Real compiler/runner dependency | 18 groups: actual compile/run, output policies, CPU/wall limits, resource units, setup/exec failures and cleanup. |
 | `fixtures/probe.c` | Trusted compiled fixture | Finite modes for echo, empty output, normal/nonzero exit, signal, bounded CPU work, sleep, mapping failure, usage and capture overflow. No descendants. |
 | `fixtures/invalid.c` | Controlled rejected source | Deliberate `#error` for Compilation Error. |
 

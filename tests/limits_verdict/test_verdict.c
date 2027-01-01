@@ -47,6 +47,21 @@ int main(void)
     changed_full[sizeof(changed_full) - 1] = 'y';
 
     const verdict_case cases[] = {
+        /* Hold stdout fixed to isolate which evidence wins. */
+        {.name = "compiler exit beats an apparent CPU timeout", .build_status = EXIT_STATUS(1),
+         .run_status = SIGXCPU, .want = JB_COMPILE_ERROR},
+        {.name = "exact output before CPU signal", .run_status = SIGXCPU,
+         .out = answer, .out_len = 7, .expected = answer, .expected_len = 7,
+         .want = JB_TIME_LIMIT},
+        {.name = "exact output before parent deadline", .flags = RUN_TIMEOUT,
+         .run_status = SIGKILL, .out = answer, .out_len = 7, .expected = answer,
+         .expected_len = 7, .want = JB_TIME_LIMIT},
+        {.name = "same kill without deadline evidence", .run_status = SIGKILL,
+         .out = answer, .out_len = 7, .expected = answer, .expected_len = 7,
+         .want = JB_RUNTIME_ERROR},
+        {.name = "nonzero exit despite exact output", .run_status = EXIT_STATUS(7),
+         .out = answer, .out_len = 7, .expected = answer, .expected_len = 7,
+         .want = JB_RUNTIME_ERROR},
         {.name = "empty stdout and NULL empty expected", .want = JB_ACCEPTED},
         {.name = "exact text", .out = answer, .out_len = sizeof(answer) - 1,
          .expected = answer, .expected_len = sizeof(answer) - 1, .want = JB_ACCEPTED},

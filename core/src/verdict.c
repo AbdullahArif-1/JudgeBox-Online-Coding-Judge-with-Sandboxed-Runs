@@ -32,6 +32,7 @@ jb_verdict jb_classify(jb_error status, const jb_compilation *build,
 
     /* Execution precedence: wall deadline / SIGXCPU, other abnormal exits,
        either stream's truncation, byte mismatch, then acceptance. */
+    /* Only the parent can tell us its deadline caused a SIGKILL. */
     if (run->process.deadline_expired) return JB_TIME_LIMIT;
     if (WIFSIGNALED(run->process.wait_status)) {
         if (WTERMSIG(run->process.wait_status) == SIGXCPU) return JB_TIME_LIMIT;
