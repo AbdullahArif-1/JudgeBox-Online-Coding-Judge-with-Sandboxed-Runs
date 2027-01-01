@@ -289,6 +289,11 @@ function Lab({
         token,
         { problemId: problem.id, language: lang, source },
       );
+      if (result.submission.problemId !== problem.id ||
+          result.submission.language !== lang ||
+          !Number.isSafeInteger(result.submission.id) || result.submission.id < 1) {
+        throw new RequestFailure("Unexpected submission. Check saved submissions before retrying.");
+      }
       const id = String(result.submission.id);
       setSaved(id);
       setLookup(id);

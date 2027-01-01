@@ -55,6 +55,7 @@ int main(int argc, char **argv)
             rc = ferror(stdout) || ferror(stderr) || fflush(stdout) == EOF ? 1 : 0;
         }
     }
+    /* Success, timeout and bad replies all release the same descriptor. */
     close(fd);
     return rc;
 }

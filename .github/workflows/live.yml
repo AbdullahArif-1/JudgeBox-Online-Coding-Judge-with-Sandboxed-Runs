@@ -1,4 +1,4 @@
-name: Sprint 2 live stack
+name: Current live stack
 on: [push, pull_request]
 permissions:
   contents: read
@@ -9,21 +9,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Verify pinned inputs and OpenAPI
+      - name: Verify checkout and OpenAPI
         run: |
-          bash demo/prepare.sh
+          docker compose config -q
+          for language in c cpp; do
+            cmp examples/echo.$language frontend/src/echo.$language
+          done
           npx --yes @apidevtools/swagger-cli@4.0.4 validate docs/openapi.json
       - name: Build and start the private demo
         run: |
-          bash demo/compose build judge app verify
-          bash demo/compose up -d --wait app
+          bash demo/compose build judge app setup verify
+          docker compose up -d --wait --wait-timeout 150
       - name: Linux, backend, PostgreSQL and real daemon suites
         run: bash demo/compose run --rm verify
       - name: Check all three lockfiles
@@ -41,4 +43,4 @@ jobs:
         run: bash demo/e2e.sh
       - name: Stop isolated stack
         if: always()
-        run: if test -f .env.demo; then bash demo/compose down; fi
+        run: docker compose down

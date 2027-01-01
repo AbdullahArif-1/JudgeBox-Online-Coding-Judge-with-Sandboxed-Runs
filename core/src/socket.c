@@ -29,6 +29,8 @@ int jb_address(const char *path, struct sockaddr_un *addr)
 /* A single absolute deadline covers header and body, including slow trickles. */
 static jb_error transfer(int fd, void *dst, const void *src, size_t len, int64_t end)
 {
+    /* A stream is a sequence of bytes. One write may need several reads.
+       Keep the offset and the original deadline when retrying. */
     size_t at = 0;
     while (at < len) {
         int64_t now = jb_now_ms();
@@ -39,8 +41,13 @@ static jb_error transfer(int fd, void *dst, const void *src, size_t len, int64_t
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) return JB_SYSTEM;
         if (n == 0) { errno = ETIMEDOUT; return JB_INVALID; }
-        ssize_t got = src ? send(fd, (const char *)src + at, len - at, MSG_NOSIGNAL | MSG_DONTWAIT)
-                          : recv(fd, (char *)dst + at, len - at, MSG_DONTWAIT);
+        /* Like write/read, but never block after poll. A closed peer
+           must give us an error instead of killing us with SIGPIPE. */
+        ssize_t got;
+        if (src)
+            got = send(fd, (const char *)src + at, len - at, MSG_NOSIGNAL | MSG_DONTWAIT);
+        else
+            got = recv(fd, (char *)dst + at, len - at, MSG_DONTWAIT);
         if (got < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
         if (got == 0 || (got < 0 && (errno == ECONNRESET || errno == EPIPE))) return JB_INVALID;
         if (got < 0) return JB_SYSTEM;

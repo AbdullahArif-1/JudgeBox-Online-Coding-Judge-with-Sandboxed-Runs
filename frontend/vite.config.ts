@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
       transformIndexHtml: {
         order: "pre",
         handler: (html) =>
-          mode === "live"
+          mode !== "prototype"
             ? html.replace("/src/main.tsx", "/src/live.tsx")
             : html,
       },

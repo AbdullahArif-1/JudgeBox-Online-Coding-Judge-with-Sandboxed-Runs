@@ -3,13 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 compose(){ bash demo/compose "$@"; }
-browser(){ (cd frontend && node --env-file=../.env.demo live-tests/browser.mjs "$1"); }
+export DEMO_PASSWORD="$(compose run --rm --no-deps -T setup cat /keys/demo)"
+browser(){ (cd frontend && node live-tests/browser.mjs "$1"); }
 browser submit
 compose restart db
-compose up -d --wait db
+compose up -d --wait --no-deps db
 compose restart app
 compose up -d --wait --no-deps app
 browser restore
-trap 'compose up -d --wait judge' EXIT
+trap 'compose start judge' EXIT
 compose stop judge
 browser outage
+compose start judge
+compose up -d --wait --no-deps judge
+browser restore

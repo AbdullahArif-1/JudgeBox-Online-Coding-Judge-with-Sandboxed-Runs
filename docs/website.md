@@ -5,7 +5,7 @@ Use Node.js 22.12 or newer and npm from the repository root.
 ```sh
 cd frontend
 npm ci
-npm run dev -- --port 5173 --strictPort
+npm run dev -- --mode prototype --port 5173 --strictPort
 ```
 
 Open http://127.0.0.1:5173 and select a problem from the catalogue. The Monaco workspace saves drafts in this browser. Run and Submit use the sample input, selected simulated verdict and stored example output. CPU time, memory, worker PIDs and rankings on the website are demonstration data. The Linux terminal client exercises the real compiler and daemon.

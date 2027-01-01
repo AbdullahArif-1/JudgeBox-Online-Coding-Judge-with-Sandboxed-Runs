@@ -39,6 +39,8 @@ export class RequestFailure extends Error {
 }
 
 const messages: Record<string, string> = {
+  FORBIDDEN: "Your account cannot perform this action.",
+  PUBLICATION_CONFLICT: "Publication conflict. Check the catalogue before retrying.",
   INVALID_INPUT: "Check the input and try again.",
   INVALID_CREDENTIALS: "Incorrect email or password.",
   UNAUTHENTICATED: "Your session expired. Sign in again.",
@@ -94,7 +96,7 @@ export async function request<T>(
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new RequestFailure(
-      messages[data?.error?.code] ?? "Service error (" + response.status + ").",
+      (Object.hasOwn(messages, data?.error?.code) ? messages[data.error.code] : undefined) ?? "Service error (" + response.status + ").",
       response.status,
       savedId,
     );
