@@ -1,5 +1,94 @@
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME}-app:local
+  build:
+    context: .
+    dockerfile: demo/Dockerfile
+    target: app
 services:
+  keys:
+    image: node:24-bookworm-slim
+    network_mode: none
+    command: ["bash", "/prepare.sh"]
+    volumes: [keys:/keys, runtime:/runtime, ./demo/prepare.sh:/prepare.sh:ro]
+  db:
+    image: postgres:16-bookworm
+    depends_on:
+      keys: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_PASSWORD_FILE: /keys/admin
+      POSTGRES_DB: judgebox
+    volumes:
+      - keys:/keys:ro
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "judgebox"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  setup:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      target: backend
+    user: "0:0"
+    depends_on:
+      db: {condition: service_healthy}
+    volumes: [keys:/keys:ro]
+    command: ["node", "init.mjs"]
+  judge:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      target: core
+    network_mode: none
+    user: "19042:19042"
+    init: true
+    restart: "on-failure:5"
+    read_only: true
+    mem_limit: 1280m
+    pids_limit: 64
+    cpus: 2
+    tmpfs:
+      - /scratch:exec,nosuid,nodev,size=128m,uid=19042,gid=19042,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - sandbox-ipc:/tmp
+    healthcheck:
+      test: ["CMD-SHELL","test -S /tmp/live.sock"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  app:
+    <<: *app
+    user: "19042:19042"
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      judge: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3180}:3000"
+    volumes:
+      - runtime:/keys:ro
+      - sandbox-ipc:/ipc:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  verify:
+    tmpfs:
+      - /scratch:exec,nosuid,nodev,size=128m,uid=19043,gid=19043,mode=0700
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      target: verify
+    depends_on:
+      db: {condition: service_healthy}
+    volumes: [keys:/keys:ro]
+    user: "0:0"
   core-dev:
+    profiles: [dev]
     build: .
     working_dir: /work
     network_mode: none
@@ -20,3 +109,9 @@ services:
       ENGINE_DIR: /deps/engine
       POLICY_DIR: /deps/policy
       POOL_DIR: /deps/pool
+
+volumes:
+  keys:
+  runtime:
+  data:
+  sandbox-ipc:

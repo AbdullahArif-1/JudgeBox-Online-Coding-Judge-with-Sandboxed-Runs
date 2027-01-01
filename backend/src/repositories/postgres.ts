@@ -1,3 +1,4 @@
+import { labRepositories, type LabRepositories } from "./labs.js";
 import { isDeepStrictEqual } from "node:util";
 import type {
   JudgeConfig,
@@ -72,7 +73,7 @@ function unavailable(err: unknown) {
 
 export function createPostgresRepositories(
   database: Database,
-): JudgeRepositories {
+): JudgeRepositories & LabRepositories {
   async function rows<T>(sql: string, params: unknown[] = []): Promise<T[]> {
     try {
       return (await database.query<T & Record<string, unknown>>(sql, params))
@@ -83,11 +84,12 @@ export function createPostgresRepositories(
     }
   }
   return {
+    ...labRepositories(rows),
     async findUserByEmail(email) {
       return (
         (
           await rows<LoginUser>(
-            'SELECT id::float8, email, password_hash AS "passwordHash" FROM users WHERE email=$1',
+            'SELECT id::float8, email, role, password_hash AS "passwordHash" FROM users WHERE email=$1',
             [email],
           )
         )[0] ?? null
@@ -97,7 +99,7 @@ export function createPostgresRepositories(
       return (
         (
           await rows<PublicUser>(
-            "SELECT id::float8, email FROM users WHERE id=$1",
+            "SELECT id::float8, email, role FROM users WHERE id=$1",
             [id],
           )
         )[0] ?? null
@@ -105,27 +107,30 @@ export function createPostgresRepositories(
     },
     async listProblems() {
       return rows<ProblemSummary>(
-        "SELECT id::float8, title FROM problems ORDER BY problems.id",
+        "SELECT id::float8, title FROM problems WHERE published ORDER BY problems.id",
       );
     },
     async getPublicProblem(id) {
-      return (
-        (
-          await rows<ProblemDetail>(
-            `SELECT id::float8, title, description, constraints,
-        input_format AS "inputFormat", output_format AS "outputFormat" FROM problems WHERE id=$1`,
-            [id],
-          )
-        )[0] ?? null
+      const [row] = await rows<ProblemDetail>(
+        `SELECT id::float8, title, description, constraints,
+        input_format AS "inputFormat", output_format AS "outputFormat",
+        example_input AS "exampleInput", example_output AS "exampleOutput"
+        FROM problems WHERE id=$1 AND published`,
+        [id],
       );
+      if (!row) return null;
+      const { exampleInput, exampleOutput, ...detail } = row;
+      return exampleInput != null && exampleOutput != null
+        ? { ...detail, exampleInput, exampleOutput } : detail;
     },
     async getJudgeProblem(problemId, language) {
       return (
         (
           await rows<JudgeConfig>(
             `SELECT problem_id::float8 AS "problemId", language,
-        fixture_id AS "fixtureId", source_sha256 AS "sourceSha256", stdin
-        FROM test_cases WHERE problem_id=$1 AND language=$2`,
+        fixture_id AS "fixtureId", source_sha256 AS "sourceSha256", stdin, expected, hidden AS "hiddenCases"
+        FROM test_cases JOIN problems ON problems.id=problem_id
+        WHERE problem_id=$1 AND language=$2 AND published`,
             [problemId, language],
           )
         )[0] ?? null
@@ -133,11 +138,12 @@ export function createPostgresRepositories(
     },
     async createSubmission({ userId, problemId, language, sourceSha256 }) {
       const [pending] = await rows<SubmissionIdentity & { status: "pending" }>(
-        `INSERT INTO submissions(user_id,problem_id,language,source_sha256) VALUES ($1,$2,$3,$4)
+        `INSERT INTO submissions(user_id,problem_id,language,source_sha256)
+         SELECT $1,$2,$3,$4 FROM problems WHERE id=$2 AND published
          RETURNING ${identity}, status`,
         [userId, problemId, language, sourceSha256],
       );
-      if (!pending) throw new ApiError("INTERNAL_ERROR");
+      if (!pending) throw new ApiError("NOT_FOUND");
       return pending;
     },
     async finishSubmission(id, outcome) {

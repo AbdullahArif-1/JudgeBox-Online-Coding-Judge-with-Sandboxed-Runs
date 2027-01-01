@@ -1,7 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowRight,
+  LockKeyhole,
+  Mail,
   BookOpen,
+  Trophy,
   CircleCheck,
   CircleAlert,
   ChevronRight,
@@ -11,6 +15,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  PlusCircle,
   RotateCcw,
   Send,
   Sun,
@@ -18,6 +23,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { Heading, Mark } from "./ui";
+import { Leaderboard } from "./Leaderboard";
+import { SubmissionHistory } from "./SubmissionHistory";
+import { Publish } from "./Publish";
 import { explain, request, RequestFailure } from "./api";
 import type { Detail, Language, Problem, Session, Submission } from "./api";
 import c from "./echo.c?raw";
@@ -26,10 +34,14 @@ import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./style.css";
 import "./live.css";
+import "./obsidian.css";
 
 const Editor = lazy(() => import("./Editor"));
 const fixtures = { c, cpp };
+const publishHash = "#/instructor/publish";
 const titles = {
+  leaderboard: "Leaderboard",
+  publish: "Publish problem",
   catalogue: "Problem catalogue",
   workspace: "Coding workspace",
   records: "Saved submissions",
@@ -47,9 +59,11 @@ function Login({
     expired ? "Your session expired. Sign in again." : "",
   );
   return (
-    <main className="content">
-      <section className="auth panel">
-        <Mark />
+    <main className="entry">
+      <div className="brand"><Mark />JudgeBox</div>
+      <div className="engine-art" aria-hidden="true" />
+      <section className="auth">
+        <div className="eyebrow"><Terminal size={16} /> Programming lab</div>
         <h1>Sign in to JudgeBox</h1>
         <p>
           Use your lab account to submit a program and retrieve its verdict.
@@ -76,7 +90,9 @@ function Login({
         >
           <label>
             Email
+            <Mail aria-hidden="true" size={18} />
             <input
+              placeholder="you@example.com"
               type="email"
               name="email"
               required
@@ -86,7 +102,9 @@ function Login({
           </label>
           <label>
             Password
+            <LockKeyhole aria-hidden="true" size={18} />
             <input
+              placeholder="Enter your password"
               name="password"
               type="password"
               autoComplete="current-password"
@@ -100,14 +118,16 @@ function Login({
           )}
           <button disabled={busy} className="btn primary">
             {busy ? "Signing in…" : "Sign in"}
+            <ArrowRight aria-hidden="true" />
           </button>
         </form>
       </section>
+      <div className="entry-spec"><Terminal size={15} />Linux judge <span /> C17 <span /> C++17</div>
     </main>
   );
 }
 
-function Result({ row }: { row: Submission }) {
+export function Result({ row }: { row: Submission }) {
   const verdict =
     row.status === "completed"
       ? row.verdict
@@ -127,12 +147,13 @@ function Result({ row }: { row: Submission }) {
           {verdict}
         </strong>
         <span>Submission #{row.id}</span>
+        <span>Problem {row.problemId}</span>
         <span>{row.language === "cpp" ? "C++" : "C"}</span>
       </div>
       {row.status === "completed" && (
         <div className="console">
           <span className="meta">
-            Standard output{row.stdoutTruncated ? " (truncated)" : ""}
+            Public example output{row.stdoutTruncated ? " (truncated)" : ""}
           </span>
           <pre>{row.stdout || "No output"}</pre>
           {(row.stderr || row.stderrTruncated) && (
@@ -156,7 +177,11 @@ function Lab({
   session: Session;
   leave: (expired: boolean) => void;
 }) {
-  const [page, setPage] = useState<keyof typeof titles>("catalogue");
+  const expire = useCallback(() => leave(true), [leave]);
+  const instructor = session.user.role === "instructor";
+  const [page, setPage] = useState<keyof typeof titles>(
+    instructor && location.hash === publishHash ? "publish" : "catalogue",
+  );
   const [dark, setDark] = useState(true),
     [menu, setMenu] = useState(false);
   const [list, setList] = useState<Problem[]>([]),
@@ -171,6 +196,22 @@ function Lab({
     [lookup, setLookup] = useState("");
   const pending = useRef(false);
   const token = session.token;
+  useEffect(() => {
+    const base = location.pathname + location.search;
+    const current = base + (page === "publish" ? publishHash : "");
+    history.replaceState(null, "", current);
+    function navigate() {
+      if (pending.current || !instructor) {
+        history.replaceState(null, "", current);
+        return;
+      }
+      setMenu(false);
+      setError("");
+      setPage(location.hash === publishHash ? "publish" : "catalogue");
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [page, instructor]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     return () => {
@@ -230,8 +271,11 @@ function Lab({
       active = false;
     };
   }, [token, leave]);
-  function reset(next: Language) {
-    setSource(fixtures[next]);
+  function reset(next: Language, target = problem) {
+    const starter = next === "c"
+      ? "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}\n"
+      : "#include <iostream>\n\nint main() {\n    return 0;\n}\n";
+    setSource(target?.description === "Echo the input line." ? fixtures[next] : starter);
     setLang(next);
     setRevision((n) => n + 1);
     setRow(undefined);
@@ -241,24 +285,30 @@ function Lab({
   function select(id: number) {
     void perform("Opening problem…", async () => {
       const data = await request<{ problem: Detail }>("/problems/" + id, token);
+      if (data.problem.id !== id) throw new Error();
       setProblem(data.problem);
-      reset("c");
+      reset("c", data.problem);
       setPage("workspace");
     });
   }
   function submit() {
-    if (!problem || busy) return;
+    if (!problem || busy || pending.current) return;
     setSaved("");
     void perform("Judging on Linux…", async () => {
       if (!source.trim())
         throw new RequestFailure(
-          "Enter a program or restore the approved source.",
+          "Enter a program or restore the starter code.",
         );
       const result = await request<{ submission: Submission }>(
         "/submissions",
         token,
         { problemId: problem.id, language: lang, source },
       );
+      if (result.submission.problemId !== problem.id ||
+          result.submission.language !== lang ||
+          !Number.isSafeInteger(result.submission.id) || result.submission.id < 1) {
+        throw new RequestFailure("Unexpected submission. Check saved submissions before retrying.");
+      }
       const id = String(result.submission.id);
       setSaved(id);
       setLookup(id);
@@ -276,6 +326,7 @@ function Lab({
         "/submissions/" + id,
         token,
       );
+      if (String(result.submission.id) !== id) throw new Error();
       setRow(result.submission);
     });
   }
@@ -303,6 +354,32 @@ function Lab({
             <BookOpen size={17} />
             Problems
           </button>
+          <button
+            className={"nav-item " + (page === "leaderboard" ? "active" : "")}
+            disabled={!!busy}
+            onClick={() => {
+              setMenu(false);
+              setError("");
+              setPage("leaderboard");
+            }}
+          >
+            <Trophy size={17} />
+            Leaderboard
+          </button>
+          {instructor && (
+            <button
+              className={"nav-item " + (page === "publish" ? "active" : "")}
+              disabled={!!busy}
+              onClick={() => {
+                setMenu(false);
+                setError("");
+                setPage("publish");
+              }}
+            >
+              <PlusCircle size={17} />
+              Publish problem
+            </button>
+          )}
           {problem && (
             <button
               className={"nav-item " + (page === "workspace" ? "active" : "")}
@@ -333,7 +410,7 @@ function Lab({
           </div>
           <div className="account">
             <strong>{session.user.email}</strong>
-            <small>Student</small>
+            <small>{instructor ? "Instructor" : "Student"}</small>
           </div>
           <button
             className="icon"
@@ -378,11 +455,25 @@ function Lab({
               {error}
             </p>
           )}
+          {page === "leaderboard" && (
+            <Leaderboard token={token} onExpired={expire} />
+          )}
+          {page === "publish" && instructor && (
+            <Publish
+              token={token}
+              busy={!!busy}
+              perform={perform}
+              open={select}
+            />
+          )}
           {page === "catalogue" && (
             <>
-              <Heading title={titles.catalogue}>
-                Select a problem to open its approved programs.
-              </Heading>
+              <div className="collection">
+                <Heading title={titles.catalogue}>
+                  Choose a problem to solve in C or C++.
+                </Heading>
+                <span className="engine-art" aria-hidden="true" />
+              </div>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -396,15 +487,15 @@ function Lab({
                     {list.map((p) => (
                       <tr key={p.id}>
                         <td className="mono muted">{p.id}</td>
-                        <td>{p.title}</td>
+                        <td><span className="problem-name"><Code2 size={18} aria-hidden="true" />{p.title}</span></td>
                         <td>
                           <button
                             disabled={!!busy}
                             className="btn primary"
                             onClick={() => select(p.id)}
                           >
-                            <Code2 />
-                            Open {p.title}
+                            <span>Open<span className="visually-hidden"> {p.title}</span></span>
+                            <ArrowRight aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -449,6 +540,7 @@ function Lab({
                 </form>
                 {row && <Result row={row} />}
               </section>
+              <SubmissionHistory token={token} open={records} busy={!!busy} onExpired={expire} />
             </>
           )}
           {page === "workspace" && problem && (
@@ -469,8 +561,16 @@ function Lab({
                     <BookOpen size={16} />
                     Problem statement
                   </div>
-                  <div className="statement-body">
+                  <div className="statement-body" tabIndex={0}>
                     <p>{problem.description}</p>
+                    {problem.exampleInput !== undefined && problem.exampleOutput !== undefined && (
+                      <section className="example">
+                        <span>Example input</span>
+                        <pre>{problem.exampleInput}</pre>
+                        <span>Example output</span>
+                        <pre>{problem.exampleOutput}</pre>
+                      </section>
+                    )}
                     {[
                       ["Input format", problem.inputFormat],
                       ["Output format", problem.outputFormat],
@@ -486,7 +586,7 @@ function Lab({
                 <section className="editor-stack panel">
                   <div className="pane-title">
                     <FileCode2 size={16} />
-                    echo.{lang}
+                    main.{lang}
                     <select
                       className="right"
                       aria-label="Editor language"
@@ -525,13 +625,18 @@ function Lab({
                     <button
                       className="btn primary"
                       disabled={!!busy}
-                      onClick={submit}
+                      onClick={(e) => { if (e.detail < 2) submit(); }}
                     >
                       <Send />
                       Submit solution
                     </button>
                   </div>
                   {row && <Result row={row} />}
+                  {error && !saved && (
+                    <button className="saved text-btn" disabled={!!busy} onClick={() => records("")}>
+                      Check saved submissions
+                    </button>
+                  )}
                   {saved && (
                     <button
                       type="button"
@@ -546,8 +651,7 @@ function Lab({
               </div>
               <p className="footnote">
                 <Terminal />
-                Only the exact approved source can run. Ctrl/Cmd + Enter submits
-                it to the judge.
+                Ctrl/Cmd + Enter submits your code. Hidden case output stays private.
               </p>
             </>
           )}
@@ -564,6 +668,8 @@ function Site() {
     <Lab
       session={session}
       leave={(ended) => {
+        if (!ended)
+          history.replaceState(null, "", location.pathname + location.search);
         setExpired(ended);
         setSession(undefined);
       }}

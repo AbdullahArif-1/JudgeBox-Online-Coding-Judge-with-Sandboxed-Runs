@@ -29,6 +29,8 @@
   flex-wrap: wrap;
 }
 .live .console pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 8px 0;
 }
 .live .saved {
@@ -41,3 +43,30 @@
 .live .table-wrap .btn {
   white-space: nowrap;
 }
+.publication {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+}
+.publication h2 {
+  margin: 22px 0 4px;
+  font-size: 1rem;
+}
+.publication label,
+.publication input {
+  min-width: 0;
+}
+.publication input[readonly] {
+  color: var(--muted);
+  background: var(--subtle);
+}
+.publication .actions {
+  margin-top: 16px;
+}
+
+.publication textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
+  resize: vertical;
+}
+.live .statement-body p { white-space: pre-wrap; overflow-wrap: anywhere; }

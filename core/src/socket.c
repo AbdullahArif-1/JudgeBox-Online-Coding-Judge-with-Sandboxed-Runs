@@ -29,6 +29,8 @@ int jb_address(const char *path, struct sockaddr_un *addr)
 /* A single absolute deadline covers header and body, including slow trickles. */
 static jb_error transfer(int fd, void *dst, const void *src, size_t len, int64_t end)
 {
+    /* A stream is a sequence of bytes. One write may need several reads.
+       Keep the offset and the original deadline when retrying. */
     size_t at = 0;
     while (at < len) {
         int64_t now = jb_now_ms();
@@ -39,8 +41,13 @@ static jb_error transfer(int fd, void *dst, const void *src, size_t len, int64_t
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) return JB_SYSTEM;
         if (n == 0) { errno = ETIMEDOUT; return JB_INVALID; }
-        ssize_t got = src ? send(fd, (const char *)src + at, len - at, MSG_NOSIGNAL | MSG_DONTWAIT)
-                          : recv(fd, (char *)dst + at, len - at, MSG_DONTWAIT);
+        /* Like write/read, but never block after poll. A closed peer
+           must give us an error instead of killing us with SIGPIPE. */
+        ssize_t got;
+        if (src)
+            got = send(fd, (const char *)src + at, len - at, MSG_NOSIGNAL | MSG_DONTWAIT);
+        else
+            got = recv(fd, (char *)dst + at, len - at, MSG_DONTWAIT);
         if (got < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
         if (got == 0 || (got < 0 && (errno == ECONNRESET || errno == EPIPE))) return JB_INVALID;
         if (got < 0) return JB_SYSTEM;
@@ -69,23 +76,40 @@ jb_error jb_read_request(int fd, jb_job *job)
     int64_t end = jb_now_ms() + FRAME_MS;
     jb_error rc = transfer(fd, h, NULL, sizeof(h), end);
     if (rc != JB_OK) return rc;
-    if (memcmp(h, "JBOX\1\1", 6) || h[6] || (h[7] != 1 && h[7] != 2) ||
+    int submission = !memcmp(h, "JBOX\1\3", 6);
+    if ((!submission && memcmp(h, "JBOX\1\1", 6)) || h[6] || (h[7] != 1 && h[7] != 2) ||
         get32(h + 12) > JB_INPUT_MAX) return JB_INVALID;
     *job = (jb_job){.id = get32(h + 8), .fixture_id = h[7],
                     .language = h[7] == 1 ? JB_C : JB_CPP, .input_len = get32(h + 12)};
+    if (submission) {
+        unsigned char size[4];
+        rc = transfer(fd, size, NULL, sizeof(size), end);
+        if (rc != JB_OK) return rc;
+        job->source_len = get32(size);
+        if (!job->source_len || job->source_len > JB_SOURCE_MAX) return JB_INVALID;
+        rc = transfer(fd, job->source, NULL, job->source_len, end);
+        if (rc != JB_OK) return rc;
+    }
     return transfer(fd, job->input, NULL, job->input_len, end);
 }
 
 jb_error jb_write_request(int fd, const jb_job *job)
 {
     if (fd < 0 || !job || (job->fixture_id != 1 && job->fixture_id != 2) ||
-        job->input_len > JB_INPUT_MAX) return JB_INVALID;
+        job->input_len > JB_INPUT_MAX || job->source_len > JB_SOURCE_MAX) return JB_INVALID;
     unsigned char h[16] = "JBOX\1\1";
+    if (job->source_len) h[5] = 3;
     h[7] = (unsigned char)job->fixture_id;
     put32(h + 8, job->id);
     put32(h + 12, (uint32_t)job->input_len);
     int64_t end = jb_now_ms() + FRAME_MS;
     jb_error rc = transfer(fd, NULL, h, sizeof(h), end);
+    if (rc == JB_OK && job->source_len) {
+        unsigned char size[4];
+        put32(size, (uint32_t)job->source_len);
+        rc = transfer(fd, NULL, size, sizeof(size), end);
+        if (rc == JB_OK) rc = transfer(fd, NULL, job->source, job->source_len, end);
+    }
     if (rc == JB_OK) rc = transfer(fd, NULL, job->input, job->input_len, end);
     return rc;
 }

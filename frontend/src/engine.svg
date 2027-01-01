@@ -1,0 +1,54 @@
+<svg viewBox="-350 -350 700 700" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" fill="#050505">
+  <defs>
+    <linearGradient id="silver" x2=".91" y2=".55">
+      <stop stop-color="#505050"/><stop offset=".36" stop-color="#fff"/><stop offset=".74" stop-color="#707070"/><stop offset="1" stop-color="#ddd"/>
+    </linearGradient>
+    <linearGradient id="surface" x1=".12" y1=".9" x2=".76" y2=".12">
+      <stop stop-color="#121212"/><stop offset=".58" stop-color="#222"/><stop offset="1" stop-color="#444"/>
+    </linearGradient>
+    <rect id="plane" x="-170" y="-170" width="340" height="340" rx="10"/>
+  </defs>
+  <g transform="scale(1 .52)" stroke="url(#silver)" stroke-width="1.9">
+    <use xlink:href="#plane" transform="translate(0 280) rotate(45)"/>
+    <use xlink:href="#plane" transform="translate(0 266) rotate(45.139)"/>
+    <use xlink:href="#plane" transform="translate(0 252) rotate(45.554)"/>
+    <use xlink:href="#plane" transform="translate(0 238) rotate(46.243)"/>
+    <use xlink:href="#plane" transform="translate(0 224) rotate(47.202)"/>
+    <use xlink:href="#plane" transform="translate(0 210) rotate(48.425)"/>
+    <use xlink:href="#plane" transform="translate(0 196) rotate(49.905)"/>
+    <use xlink:href="#plane" transform="translate(0 182) rotate(51.631)"/>
+    <use xlink:href="#plane" transform="translate(0 168) rotate(53.594)"/>
+    <use xlink:href="#plane" transform="translate(0 154) rotate(55.782)"/>
+    <use xlink:href="#plane" transform="translate(0 140) rotate(58.18)"/>
+    <use xlink:href="#plane" transform="translate(0 126) rotate(60.775)"/>
+    <use xlink:href="#plane" transform="translate(0 112) rotate(63.55)"/>
+    <use xlink:href="#plane" transform="translate(0 98) rotate(66.488)"/>
+    <use xlink:href="#plane" transform="translate(0 84) rotate(69.57)"/>
+    <use xlink:href="#plane" transform="translate(0 70) rotate(72.779)"/>
+    <use xlink:href="#plane" transform="translate(0 56) rotate(76.094)"/>
+    <use xlink:href="#plane" transform="translate(0 42) rotate(79.495)"/>
+    <use xlink:href="#plane" transform="translate(0 28) rotate(82.96)"/>
+    <use xlink:href="#plane" transform="translate(0 14) rotate(86.469)"/>
+    <use xlink:href="#plane" transform="translate(0 0) rotate(90)"/>
+    <use xlink:href="#plane" transform="translate(0 -14) rotate(93.531)"/>
+    <use xlink:href="#plane" transform="translate(0 -28) rotate(97.04)"/>
+    <use xlink:href="#plane" transform="translate(0 -42) rotate(100.505)"/>
+    <use xlink:href="#plane" transform="translate(0 -56) rotate(103.906)"/>
+    <use xlink:href="#plane" transform="translate(0 -70) rotate(107.221)"/>
+    <use xlink:href="#plane" transform="translate(0 -84) rotate(110.43)"/>
+    <use xlink:href="#plane" transform="translate(0 -98) rotate(113.512)"/>
+    <use xlink:href="#plane" transform="translate(0 -112) rotate(116.45)"/>
+    <use xlink:href="#plane" transform="translate(0 -126) rotate(119.225)"/>
+    <use xlink:href="#plane" transform="translate(0 -140) rotate(121.82)"/>
+    <use xlink:href="#plane" transform="translate(0 -154) rotate(124.218)"/>
+    <use xlink:href="#plane" transform="translate(0 -168) rotate(126.406)"/>
+    <use xlink:href="#plane" transform="translate(0 -182) rotate(128.369)"/>
+    <use xlink:href="#plane" transform="translate(0 -196) rotate(130.095)"/>
+    <use xlink:href="#plane" transform="translate(0 -210) rotate(131.575)"/>
+    <use xlink:href="#plane" transform="translate(0 -224) rotate(132.798)"/>
+    <use xlink:href="#plane" transform="translate(0 -238) rotate(133.757)"/>
+    <use xlink:href="#plane" transform="translate(0 -252) rotate(134.446)"/>
+    <use xlink:href="#plane" transform="translate(0 -266) rotate(134.861)"/>
+    <use xlink:href="#plane" transform="translate(0 -280) rotate(135)" fill="url(#surface)"/>
+  </g>
+</svg>

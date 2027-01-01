@@ -6,7 +6,12 @@ const errors = {
   UNAUTHENTICATED: [401, "A valid bearer token is required."],
   FORBIDDEN: [403, "Access denied."],
   NOT_FOUND: [404, "Resource not found."],
-  UNSUPPORTED_FIXTURE: [422, "Unsupported demo fixture."],
+  PUBLICATION_CONFLICT: [409, "Problem already published."],
+  INVALID_PROBLEM: [
+    400,
+    "Check the statement, example and hidden cases.",
+  ],
+  UNSUPPORTED_FIXTURE: [422, "Unsupported problem or language."],
   RATE_LIMITED: [429, "Too many login attempts."],
   CAPACITY_REACHED: [429, "Execution capacity reached."],
   INTERNAL_ERROR: [500, "Internal server error."],

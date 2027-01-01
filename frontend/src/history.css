@@ -1,0 +1,25 @@
+.live .attempts { margin-top: 18px; }
+.live .attempts p { padding: 0 20px; }
+.live .attempt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 20px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.live .attempt small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.live .attempt:hover, .live .attempt:focus-visible { background: var(--subtle); }
+.live .attempt:focus-visible { outline-offset: -3px; }
+.live .console pre { max-height: 20rem; overflow: auto; }

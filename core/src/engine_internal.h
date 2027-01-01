@@ -11,6 +11,9 @@ typedef struct {
     const jb_policy *policy;
     jb_capture *out, *err;
     jb_process *process;
+    int (*isolate)(const char *path);
+    const char *path;
+    int trace_memory;
 } jb_command;
 jb_error jb_execute(const jb_command *command);
 /* Optional output in a private directory owned by the caller. With a

@@ -7,8 +7,11 @@ import { createDaemon } from "./dist/judge/daemon.js";
 import { createPostgresRepositories } from "./dist/repositories/postgres.js";
 import { openDatabase } from "./db/connection.mjs";
 
+import { secret } from "./secret.mjs";
+
+process.env.AUTH_SECRET_HEX = secret("signing");
 const config = readConfig();
-const pool = openDatabase();
+const pool = openDatabase("postgres://judge_api:" + secret("runtime") + "@db/judgebox");
 const repos = createPostgresRepositories(pool);
 const dispatch = createDaemon({ socketPath: "/ipc/live.sock" });
 const api = createApp(config, repos, submissionRouter(repos, dispatch));

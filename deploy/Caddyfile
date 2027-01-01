@@ -1,0 +1,6 @@
+{$JUDGEBOX_DOMAIN} {
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+	header X-Frame-Options DENY
+	reverse_proxy 127.0.0.1:3180
+}

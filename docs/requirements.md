@@ -1,3 +1,16 @@
+# P2 handbook status
+
+The official OS Lab Semester Project Student Handbook, section 4, P2, requires
+a C daemon, fork/exec, resource limits, pipes, child cleanup, queued workers,
+teacher publication, C/C++ judging, private history and a leaderboard.
+See the [current demonstration](../README.md) and [architecture](architecture.md).
+The catalogue proof uses an infinite loop, a bounded nonrecursive process
+creation test and a 2 GiB allocation request. The unprivileged chroot stretch
+remains optional and unimplemented. D5 requires a live Linux VM, team demo
+and measurements from that server. D6 and D7 need individual viva and genuine
+team records. D8 still needs the agreed licence, release links and video.
+The following Sprint 1 tracker is historical.
+
 # Sprint 1 requirement tracker
 
 No teacher handbook or official Sprint 1 handout was present in the workspace. All rows below are provisional requirements from the project lead. Attach the official document and reconcile each row, including any course-specific review or disclosure rules, under issue 14. The table records the original foundation plan. The December 9 candidate and board assessment follows it.

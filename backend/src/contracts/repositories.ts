@@ -1,6 +1,7 @@
 export interface PublicUser {
   id: number;
   email: string;
+  role?: "student" | "instructor";
 }
 
 export interface LoginUser extends PublicUser {
@@ -17,6 +18,18 @@ export interface ProblemDetail extends ProblemSummary {
   inputFormat: string;
   outputFormat: string;
   constraints: string;
+  exampleInput?: string;
+  exampleOutput?: string;
+}
+
+export interface TestCase { input: string; output: string }
+
+export interface Publication extends Omit<ProblemDetail, "id"> {
+  instructorId: number;
+  configuration: "echo" | "custom";
+  hiddenCases?: TestCase[];
+  exampleInput: string;
+  exampleOutput: string;
 }
 
 export type Language = "c" | "cpp";
@@ -26,6 +39,7 @@ export type Verdict =
   | "Compilation Error"
   | "Runtime Error"
   | "Time Limit Exceeded"
+  | "Memory Limit Exceeded"
   | "Output Limit Exceeded"
   | "Internal Error";
 
@@ -33,7 +47,9 @@ export interface JudgeConfig {
   problemId: number;
   language: Language;
   fixtureId: 1 | 2;
-  sourceSha256: string;
+  sourceSha256: string | null;
+  expected?: Uint8Array | null;
+  hiddenCases?: TestCase[];
   stdin: Uint8Array;
 }
 
@@ -64,6 +80,9 @@ export type StoredSubmission = SubmissionIdentity &
   ({ status: "pending" } | Outcome);
 
 export interface ReadRepositories {
+  // Older read-only adapters do not support publication.
+  findUserById?(id: number): Promise<PublicUser | null>;
+  publishProblem?(input: Publication): Promise<ProblemSummary>;
   findUserByEmail(normalizedEmail: string): Promise<LoginUser | null>;
   listProblems(): Promise<ProblemSummary[]>;
   getPublicProblem(id: number): Promise<ProblemDetail | null>;

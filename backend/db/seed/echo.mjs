@@ -34,9 +34,9 @@ export async function seed(pool, password = process.env.DEMO_PASSWORD) {
     const {
       rows: [problem],
     } = await client.query(`INSERT INTO problems
-      (slug,title,description,input_format,output_format,constraints)
+      (slug,title,description,input_format,output_format,constraints,published)
       VALUES ('echo','Echo','Echo the input line.','One line of text.','The same line, including its newline.',
-        'One server-configured case using the approved C or C++ source.')
+        'C17 or C++17. 128 MiB and 500 ms per case.',true)
       ON CONFLICT (slug) DO UPDATE SET title=EXCLUDED.title, description=EXCLUDED.description,
         input_format=EXCLUDED.input_format, output_format=EXCLUDED.output_format, constraints=EXCLUDED.constraints
       RETURNING id`);

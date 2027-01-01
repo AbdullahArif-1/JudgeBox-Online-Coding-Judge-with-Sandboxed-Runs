@@ -13,7 +13,7 @@ const complete = {
   stderrTruncated: false,
 };
 
-test("authenticated, exact Echo sources only, no client judge options", async (t) => {
+test("authenticated, student source, no client judge options", async (t) => {
   const repos = repository();
   const api = await listen(t, repos, async () => complete);
   const body = sample();
@@ -32,15 +32,15 @@ test("authenticated, exact Echo sources only, no client judge options", async (t
   for (const patch of [
     { problemId: 0 },
     { source: 5 },
+    { source: body.source + "\0" },
+    { source: " " },
     { source: "é".repeat(32769) },
   ])
     assert.equal((await api.post({ ...body, ...patch })).status, 400);
   for (const patch of [
     { problemId: 32 },
     { language: "py" },
-    { language: "cpp" },
-    { source: body.source.trim() },
-    { source: body.source + "\0" },
+
   ])
     assert.equal((await api.post({ ...body, ...patch })).status, 422);
   assert.equal((await api.post({ ...body, problemId: 91 })).status, 404);
@@ -59,6 +59,9 @@ test("authenticated, exact Echo sources only, no client judge options", async (t
     assert.equal((await api.post(body)).status, 503);
   }
   assert.equal(repos.rows.size, 0);
+  repos.getJudgeProblem = original;
+  const changed = { ...body, source: "int main(void){return 0;}" };
+  assert.equal((await api.post(changed)).status, 201);
 });
 
 test("pending before execution, owner-only GET after listener restart, public projection", async (t) => {
@@ -154,4 +157,24 @@ test("missing local socket persists an unavailable attempt", async (t) => {
     (await api.get(1)).body.submission.errorCode,
     "SERVICE_UNAVAILABLE",
   );
+});
+
+test("private history ignores owner selectors and excludes source and streams", async (t) => {
+  const repos = repository();
+  const createdAt = "2026-12-01T00:00:00.000Z";
+  repos.listOwnedSubmissions = async (owner) =>
+    [...repos.rows.values()].filter(r => r.userId === owner).reverse()
+      .map(r => ({ ...r, createdAt, title: "Echo" }));
+  const api = await listen(t, repos, async () => complete);
+  assert.equal((await api.get("", "invalid")).status, 401);
+  assert.deepEqual((await api.get("")).body, { submissions: [] });
+  await api.post(sample());
+  await api.post(sample("cpp"));
+  const other = await api.login("other");
+  assert.deepEqual((await api.get("?userId=7", other)).body, { submissions: [] });
+  assert.equal((await api.get(2, other)).status, 404);
+  assert.deepEqual((await api.get("")).body.submissions, [2, 1].map(id => ({
+    id, createdAt, problemId: 31, title: "Echo", language: id === 2 ? "cpp" : "c",
+    status: "completed", verdict: "Accepted",
+  })));
 });

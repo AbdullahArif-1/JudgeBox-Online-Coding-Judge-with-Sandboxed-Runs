@@ -27,8 +27,11 @@ async function peer(t, respond, options = {}) {
     let bytes = Buffer.alloc(0);
     socket.on("data", (chunk) => {
       bytes = Buffer.concat([bytes, chunk]);
-      if (bytes.length >= 16 && bytes.length === 16 + bytes.readUInt32BE(12))
-        respond(socket, bytes);
+      if (bytes.length < 16) return;
+      const source = bytes[5] === 3;
+      if (source && bytes.length < 20) return;
+      const prefix = source ? 20 + bytes.readUInt32BE(16) : 16;
+      if (bytes.length === prefix + bytes.readUInt32BE(12)) respond(socket, bytes);
     });
   });
   t.after(async () => {
@@ -86,7 +89,7 @@ test("v1 Big Endian request and fragmented bounded binary reply", async (t) => {
 test("invalid, incomplete, extra and mismatched replies fail closed", async (t) => {
   const invalid = [
     frame(2, 7, "", "queue full\n"),
-    frame(1, 5),
+    frame(1, 255),
     frame(1, 8),
     frame(1, 0, "", "", 4),
     frame(1).subarray(0, 19),

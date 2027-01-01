@@ -278,6 +278,41 @@ static void test_sequential(void)
     puts("PASS single-worker reuse, binary frames, short I/O and EINTR");
 }
 
+static void test_reverse_completion(void)
+{
+    atomic_store(&shared->worker_pid, 0);
+    atomic_store(&shared->release, 0);
+    jb_pool *pool;
+    jb_queue *queue;
+    assert(jb_queue_create(2, &queue) == JB_OK);
+    assert(jb_pool_start(2, execute, &pool) == JB_OK);
+    jb_job first = job_for(31, GATED), second = job_for(32, ECHO);
+    assert(jb_queue_push(queue, &first) == JB_OK);
+    assert(jb_queue_push(queue, &second) == JB_OK);
+    jb_job job;
+    assert(jb_queue_pop(queue, &job) == JB_OK && job.id == first.id);
+    assert(jb_pool_submit(pool, &job) == JB_OK);
+    pid_t slow = await_worker();
+    assert(jb_pool_submit(pool, &job) == JB_INVALID);
+    assert(jb_queue_pop(queue, &job) == JB_OK && job.id == second.id);
+    assert(jb_pool_submit(pool, &job) == JB_OK);
+    printf("FIFO dispatch %u %u (two workers)\n", first.id, job.id);
+
+    // Hold the first callback until the parent has checked the second reply.
+    jb_response response;
+    assert(jb_pool_collect(pool, &response) == JB_OK);
+    assert(check_response(&response, second.id) != slow);
+    printf("Collected %u\n", response.id);
+    atomic_store(&shared->release, 1);
+    assert(jb_pool_collect(pool, &response) == JB_OK);
+    assert(check_response(&response, first.id) == slow);
+    printf("Collected %u\n", response.id);
+    assert(jb_pool_collect(pool, &response) == JB_EMPTY);
+    assert(jb_pool_stop(pool) == JB_OK);
+    jb_queue_destroy(queue);
+    no_children();
+}
+
 static void test_concurrent(void)
 {
     atomic_store(&shared->worker_pid, 0);
@@ -437,6 +472,7 @@ int main(void)
 
     test_queue();
     test_sequential();
+    test_reverse_completion();
     test_concurrent();
     test_failure();
     test_worker_group();

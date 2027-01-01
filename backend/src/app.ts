@@ -1,3 +1,5 @@
+import { leaderboardRouter } from "./routes/leaderboard.js";
+import type { LabRepositories } from "./repositories/labs.js";
 import express, { type Router } from "express";
 import type { Config } from "./config/index.js";
 import type { ReadRepositories } from "./contracts/repositories.js";
@@ -18,7 +20,7 @@ const disconnected: ReadRepositories = {
 
 export function createApp(
   config: Config,
-  repositories = disconnected,
+  repositories: ReadRepositories & Partial<Pick<LabRepositories, "getLeaderboard">> = disconnected,
   submissions?: Router,
 ) {
   const app = express();
@@ -35,6 +37,9 @@ export function createApp(
   app.use("/api/auth", loginRouter(config, repositories));
   app.use("/api", authenticate(config));
   app.use("/api/problems", problemRouter(repositories));
+  app.use("/api/leaderboard", leaderboardRouter({
+    getLeaderboard: (id) => repositories.getLeaderboard?.(id) ?? unavailable(),
+  }));
   if (submissions) {
     app.post("/api/submissions", jsonBody(512 * 1024));
     app.use("/api/submissions", submissions);

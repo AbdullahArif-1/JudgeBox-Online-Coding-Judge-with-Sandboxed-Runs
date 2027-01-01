@@ -12,11 +12,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-/* Private local IPC, version 1. Headers contain explicit big-endian words.
+/* Private local IPC, version 2. Headers contain explicit big-endian words.
  * Each frame has fixed-size byte storage, with explicit lengths for used bytes. */
-enum { WORKER_IPC_VERSION = 1, JOB_FRAME = 1, RESPONSE_FRAME = 2 };
+enum { WORKER_IPC_VERSION = 2, JOB_FRAME = 1, RESPONSE_FRAME = 2 };
 enum {
-    VERSION, KIND, ID, FIXTURE, LANGUAGE, CPU, MEMORY, WALL, INPUT_LEN, JOB_WORDS
+    VERSION, KIND, ID, FIXTURE, LANGUAGE, CPU, MEMORY, WALL, INPUT_LEN, SOURCE_LEN, JOB_WORDS
 };
 enum {
     VERDICT = ID + 1, WAITED, WAIT_STATUS, OS_ERROR, DEADLINE, ELAPSED, USER = ELAPSED + 2,
@@ -25,7 +25,7 @@ enum {
 
 enum {
     JOB_HEADER = JOB_WORDS * sizeof(uint32_t), RESPONSE_HEADER = RESPONSE_WORDS * sizeof(uint32_t),
-    JOB_FRAME_BYTES = JOB_HEADER + JB_INPUT_MAX,
+    JOB_FRAME_BYTES = JOB_HEADER + JB_INPUT_MAX + JB_SOURCE_MAX,
     RESPONSE_FRAME_BYTES = RESPONSE_HEADER + 2 * JB_CAPTURE_MAX
 };
 
@@ -48,7 +48,7 @@ static int valid_job(const jb_job *job)
 {
     return job && job->fixture_id != 0 &&
            (job->language == JB_C || job->language == JB_CPP) &&
-           job->input_len <= JB_INPUT_MAX;
+           job->input_len <= JB_INPUT_MAX && job->source_len <= JB_SOURCE_MAX;
 }
 
 static int write_frame(int fd, const void *frame, size_t length)
@@ -88,10 +88,12 @@ static void encode_job(const jb_job *job, unsigned char *frame)
         [VERSION] = htonl(WORKER_IPC_VERSION), [KIND] = htonl(JOB_FRAME), [ID] = htonl(job->id),
         [FIXTURE] = htonl(job->fixture_id), [LANGUAGE] = htonl(job->language),
         [CPU] = htonl(job->limits.cpu_sec), [MEMORY] = htonl(job->limits.memory_kib),
+        [SOURCE_LEN] = htonl((uint32_t)job->source_len),
         [WALL] = htonl(job->limits.wall_ms), [INPUT_LEN] = htonl((uint32_t)job->input_len)
     };
     memcpy(frame, words, sizeof(words));
-    memset(frame + JOB_HEADER, 0, JB_INPUT_MAX);
+    memset(frame + JOB_HEADER, 0, JB_INPUT_MAX + JB_SOURCE_MAX);
+    memcpy(frame + JOB_HEADER + JB_INPUT_MAX, job->source, job->source_len);
     memcpy(frame + JOB_HEADER, job->input, job->input_len);
 }
 
@@ -108,10 +110,12 @@ static int decode_job(const unsigned char *frame, jb_job *job)
     *job = (jb_job){
         .id = ntohl(words[ID]), .fixture_id = (uint16_t)fixture, .language = (jb_language)language,
         .limits = {ntohl(words[CPU]), ntohl(words[MEMORY]), ntohl(words[WALL])},
+        .source_len = ntohl(words[SOURCE_LEN]),
         .input_len = ntohl(words[INPUT_LEN])
     };
     if (!valid_job(job))
         return EPROTO;
+    memcpy(job->source, frame + JOB_HEADER + JB_INPUT_MAX, job->source_len);
     memcpy(job->input, frame + JOB_HEADER, job->input_len);
     return 0;
 }

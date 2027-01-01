@@ -40,7 +40,9 @@ int jb_apply_limits(const jb_limits *limits)
      * Called only in the execution child, before exec. A setup error must make
      * the runner report an infrastructure failure and skip exec, even if the
      * first setrlimit succeeded before the second failed. */
+    /* Charge CPU actually consumed across exec. Sleeping uses wall time. */
     if (limits->cpu_sec && setrlimit(RLIMIT_CPU, &cpu) < 0) return errno;
+    /* Cap the child's virtual mappings, including heap and shared libraries. */
     if (limits->memory_kib && setrlimit(RLIMIT_AS, &memory) < 0) return errno;
     return 0;
 }

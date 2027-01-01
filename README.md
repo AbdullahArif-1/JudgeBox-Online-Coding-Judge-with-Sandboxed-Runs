@@ -1,4 +1,4 @@
-<img align="right" width="124" alt="" src="https://raw.githubusercontent.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/frontend/src/engine.svg">
+<img align="right" width="124" alt="" src="frontend/src/engine.svg">
 
 # JudgeBox
 
@@ -8,16 +8,16 @@ JudgeBox lets instructors publish programming problems and students submit C or 
 
 **Operating Systems Lab · CC323L** · University of Management and Technology, Lahore
 
-**Demo** — [Open the current branch](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/tree/feat/judgebox-black-ui) and run it in GitHub Codespaces or Docker. Public URL and demo video pending.
+**Demo** — [Run JudgeBox in Codespaces or Docker](#run-it-locally). Public URL and demo video pending.
 
 <details>
 <summary>See the coding workspace and instructor form</summary>
 
 These captures show the grading workflow before the monochrome interface update.
 
-![Student workspace showing a C solution and its Accepted verdict](https://raw.githubusercontent.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/screenshots/main.png)
+![Student workspace showing a C solution and its Accepted verdict](docs/screenshots/main.png)
 
-![Instructor form for publishing a problem and its test cases](https://raw.githubusercontent.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/screenshots/publish.png)
+![Instructor form for publishing a problem and its test cases](docs/screenshots/publish.png)
 
 </details>
 
@@ -32,10 +32,10 @@ These captures show the grading workflow before the monochrome interface update.
 
 If a submission loops forever, its parent process stops it, collects its exit status and moves on to the next job.
 
-1. **Queue the request.** The [daemon](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/server.c) accepts jobs over a private Unix socket. It owns a [four-slot FIFO](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/queue.c) and dispatches work to [two worker processes](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/worker.c). Job IDs match replies to clients even when the second job finishes first.
-2. **Compile once.** [Submission handling](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/submission.c) sends the source to GCC or G++ in a private temporary directory. A successful build produces one static executable. A failed build returns compiler diagnostics.
-3. **Run each case.** The [runner](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/runner.c) calls `fork()`. The child redirects standard streams with `dup2()`, applies the sandbox and loads the program with `execvp()`. The parent feeds input through a socket pair and drains stdout and stderr through pipes using `poll()`.
-4. **Enforce limits and grade.** The parent checks a monotonic clock, sends `SIGKILL` on timeout and calls `wait4()` to collect status and resource use. The [verdict code](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/verdict.c) checks termination and output limits before comparing stdout byte for byte. The worker removes temporary files.
+1. **Queue the request.** The [daemon](core/src/server.c) accepts jobs over a private Unix socket. It owns a [four-slot FIFO](core/src/queue.c) and dispatches work to [two worker processes](core/src/worker.c). Job IDs match replies to clients even when the second job finishes first.
+2. **Compile once.** [Submission handling](core/src/submission.c) sends the source to GCC or G++ in a private temporary directory. A successful build produces one static executable. A failed build returns compiler diagnostics.
+3. **Run each case.** The [runner](core/src/runner.c) calls `fork()`. The child redirects standard streams with `dup2()`, applies the sandbox and loads the program with `execvp()`. The parent feeds input through a socket pair and drains stdout and stderr through pipes using `poll()`.
+4. **Enforce limits and grade.** The parent checks a monotonic clock, sends `SIGKILL` on timeout and calls `wait4()` to collect status and resource use. The [verdict code](core/src/verdict.c) checks termination and output limits before comparing stdout byte for byte. The worker removes temporary files.
 
 | Resource | Compiler | Student program, per case |
 | --- | ---: | ---: |
@@ -44,7 +44,7 @@ If a submission loops forever, its parent process stops it, collects its exit st
 | Virtual address space | 512 MiB | 128 MiB |
 | Captured output | 4,096 bytes combined | 4,096 bytes each for stdout and stderr |
 
-[Resource limits](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/limits.c) use `setrlimit()`. [Sandbox policies](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/core/src/sandbox.c) use Landlock to restrict file access and seccomp to restrict system calls. The compiler can start helpers. Submitted programs cannot create processes or sockets. The judge runs without root privileges or network access.
+[Resource limits](core/src/limits.c) use `setrlimit()`. [Sandbox policies](core/src/sandbox.c) use Landlock to restrict file access and seccomp to restrict system calls. The compiler can start helpers. Submitted programs cannot create processes or sockets. The judge runs without root privileges or network access.
 
 <details>
 <summary>How to read a verdict</summary>
@@ -79,7 +79,7 @@ flowchart TD
 
 The API records a pending attempt in PostgreSQL before dispatch and checks the returned ID before saving its verdict. Each submission gets its own ID.
 
-[Architecture and recovery](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/architecture.md) · [IPC protocol](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/interfaces.md) · [Course requirements](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/requirements.md) · [OpenAPI](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/openapi.json) · [Linux VM deployment](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/deployment.md)
+[Architecture and recovery](docs/architecture.md) · [IPC protocol](docs/interfaces.md) · [Course requirements](docs/requirements.md) · [OpenAPI](docs/openapi.json) · [Linux VM deployment](docs/deployment.md)
 
 ## Results
 
@@ -96,14 +96,12 @@ The process probe is bounded and nonrecursive. The memory probe requests space w
 
 ## Run it locally
 
-**Branch selection matters.** This guide covers the [current demo](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/tree/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3) on `feat/judgebox-black-ui`. The default branch still contains the [earlier Sprint 2 build](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/df251b5024d47e5309d1a0a58e3280a03c01ef12/README.md).
-
-**GitHub Codespaces** — Select that branch on GitHub, choose **Code → Codespaces** and open a codespace for it. Wait for the development container to finish, then skip to [Start the services](#start-the-services).
+**GitHub Codespaces** — Select `main` on GitHub, choose **Code → Codespaces** and open a codespace for it. Wait for the development container to finish, then skip to [Start the services](#start-the-services).
 
 **Linux or WSL2** — Use x86-64 Linux with Docker Engine and Compose v2. The kernel must support Landlock ABI 3+, seccomp, cgroup v2 and tracing a direct child. If these checks fail in Codespaces or locally, switch to a compatible Linux VM and leave the sandbox enabled.
 
 ```sh
-git clone --branch feat/judgebox-black-ui https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
+git clone --branch main https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
 cd JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs
 ```
 
@@ -173,7 +171,7 @@ Expect **Accepted**. Select **View saved submission**, note the ID and check **L
 
 ### Verify the Linux judge
 
-Run the [controlled checks](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/tests/integration/sandbox.py) on an idle, disposable demo stack.
+Run the [controlled checks](tests/integration/sandbox.py) on an idle, disposable demo stack.
 
 ```sh
 docker compose exec -T judge ps -eo pid,ppid,stat,comm
@@ -201,7 +199,7 @@ npm --prefix frontend ci
 JUDGEBOX_BROWSER=chromium npm --prefix frontend test
 ```
 
-**Disruptive tests** — Run these only on a separate disposable stack with no other users. The first stops an idle worker and checks the replacement pool. The [live browser test](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/live-demo.md) creates submissions, restarts services and simulates a judge outage.
+**Disruptive tests** — Run these only on a separate disposable stack with no other users. The first stops an idle worker and checks the replacement pool. The [live browser test](docs/live-demo.md) creates submissions, restarts services and simulates a judge outage.
 
 ```sh
 bash demo/recovery.sh
@@ -227,15 +225,15 @@ For supervised deployment, use a dedicated Linux VM. The judge shares the host k
 
 | Member | Area and code walkthrough |
 | --- | --- |
-| [Abdullah Arif](https://github.com/AbdullahArif-1) | [Compiler, runner, web interface, problem publishing and integration](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/viva/abdullah.md) |
-| [M Zain ul Abidin Suharwardi](https://github.com/zainulabidin60830-max) | [Resource limits, verdicts, PostgreSQL and scoring](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/viva/zain.md) |
-| [Mobeen Ahsan](https://github.com/Mobeen006) | [FIFO queue, worker pool and private history](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/viva/mobeen.md) |
-| Shujaan Ali Shahid | [Socket and integration assignment](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/viva/shujaan.md), covered by Abdullah during Shujaan's absence |
+| [Abdullah Arif](https://github.com/AbdullahArif-1) | [Compiler, runner, web interface, problem publishing and integration](docs/viva/abdullah.md) |
+| [M Zain ul Abidin Suharwardi](https://github.com/zainulabidin60830-max) | [Resource limits, verdicts, PostgreSQL and scoring](docs/viva/zain.md) |
+| [Mobeen Ahsan](https://github.com/Mobeen006) | [FIFO queue, worker pool and private history](docs/viva/mobeen.md) |
+| Shujaan Ali Shahid | [Socket and integration assignment](docs/viva/shujaan.md), covered by Abdullah during Shujaan's absence |
 
 ## AI usage
 
-The team used OpenAI Codex for implementation, debugging, tests, CI and documentation, including the sandbox and web integration. The [assistance record](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/ai-usage.md) describes the work and the checks performed.
+The team used OpenAI Codex for implementation, debugging, tests, CI and documentation, including the sandbox and web integration. The [assistance record](docs/ai-usage.md) describes the work and the checks performed.
 
 ## Licence
 
-The team has [proposed the MIT licence](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/5bcb94278d3a53d5bbfda360826452d0c8a7e1b3/docs/licence.md). Contributor and course approval are pending.
+The team has [proposed the MIT licence](docs/licence.md). Contributor and course approval are pending.

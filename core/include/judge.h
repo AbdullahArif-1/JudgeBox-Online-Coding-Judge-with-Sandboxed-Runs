@@ -21,6 +21,8 @@ typedef struct {
     uint16_t fixture_id;
     jb_language language;
     jb_limits limits;
+    size_t source_len;
+    unsigned char source[JB_SOURCE_MAX];
     size_t input_len;
     unsigned char input[JB_INPUT_MAX];
 } jb_job;
@@ -36,6 +38,7 @@ typedef struct {
     int wait_status;
     int os_error;               /* errno for infrastructure failures. */
     int deadline_expired;
+    int memory_denied; /* observed allocation failure in the execution child */
     uint64_t elapsed_ms, user_us, system_us, max_rss_kib;
 } jb_process;
 
