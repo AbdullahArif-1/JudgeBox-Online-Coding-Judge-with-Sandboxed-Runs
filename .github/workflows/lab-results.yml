@@ -35,21 +35,24 @@ jobs:
         run: |
           export DEMO_PASSWORD="$(openssl rand -hex 18)"
           node db/demo-labs.mjs
-          make -C .. build/judged
-          sudo install -d -m 0700 -o "$(id -u)" /scratch
-          coproc JUDGE { exec env -i PATH="$PATH" ../build/judged ../examples; }
-          judge_pid=$JUDGE_PID
-          trap 'kill -TERM "$judge_pid" 2>/dev/null || true; wait "$judge_pid" || true' EXIT
-          read -r -t 10 JUDGE_SOCKET <&"${JUDGE[0]}"
-          test -S "$JUDGE_SOCKET"
-          export JUDGE_SOCKET
-          node db/verify-live.mjs submit > "$RUNNER_TEMP/before"
+          docker compose up -d --build --wait judge
+          trap 'docker compose down' EXIT
+          # Use the same sandbox and UID as the website. Only this test client
+          # needs the disposable PostgreSQL service and the read-only socket.
+          verify() {
+            docker run --rm --user 19042:19042 --network "container:$DB_CONTAINER" \
+              --volumes-from "$(docker compose ps -q judge):ro" \
+              -v "$GITHUB_WORKSPACE:/work:ro" -w /work/backend \
+              -e TEST_DATABASE_URL -e DEMO_PASSWORD -e JUDGE_SOCKET=/tmp/live.sock \
+              node:24-bookworm-slim node db/verify-live.mjs "$1"
+          }
+          verify submit > "$RUNNER_TEMP/before"
           docker restart "$DB_CONTAINER"
           for i in {1..30}; do
             docker exec "$DB_CONTAINER" pg_isready -U postgres && break
             sleep 1
           done
-          node db/verify-live.mjs reopen > "$RUNNER_TEMP/after"
+          verify reopen > "$RUNNER_TEMP/after"
           diff -u "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
           cat "$RUNNER_TEMP/after"
   lab-browser:

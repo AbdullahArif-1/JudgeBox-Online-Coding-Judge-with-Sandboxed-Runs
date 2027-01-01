@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 old=$(docker compose exec -T judge readlink /tmp/live.sock)
-docker compose exec -T judge python3 - <<'PY'
+# The daemon can terminate the container before the exec client exits.
+docker compose exec -T judge python3 - <<'PY' || { rc=$?; [[ $rc == 137 || $rc == 143 ]] || exit "$rc"; }
 import os, signal
 from pathlib import Path
 processes = [p for p in Path("/proc").glob("[0-9]*")
