@@ -14,6 +14,7 @@ jb_error jb_dispose_program(jb_compilation *result)
 {
     if (!result) return JB_INVALID;
     if (!result->program[0]) return JB_OK;
+    /* Only remove paths shaped like our own mkdtemp workspace. */
     size_t len = sizeof(workspace) - 1;
     if (strnlen(result->program, JB_PATH_MAX) != len + sizeof(suffix) - 1 ||
         strncmp(result->program, workspace, len - 6) ||
@@ -61,6 +62,7 @@ jb_error jb_compile_to(jb_language language, const char *source, const char *out
         }
         snprintf(result->program, sizeof(result->program), "%s%s", dir, suffix);
     }
+    /* Pass arguments directly to execvp. No shell parses the source path. */
     char *argv[] = {language == JB_C ? "gcc" : "g++",
                     language == JB_C ? "-std=c17" : "-std=c++17",
                     "-x", language == JB_C ? "c" : "c++",
@@ -68,6 +70,7 @@ jb_error jb_compile_to(jb_language language, const char *source, const char *out
     jb_command command = {.argv = argv, .out = &result->diagnostics,
                           .process = &result->process};
     jb_error status = jb_execute(&command);
+    /* A compiler can launch correctly and still reject the source. */
     if (status != JB_OK || !WIFEXITED(result->process.wait_status) ||
         WEXITSTATUS(result->process.wait_status) != 0) {
         if (output) result->program[0] = '\0';

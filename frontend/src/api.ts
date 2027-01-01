@@ -1,5 +1,7 @@
 export type Problem = { id: number; title: string };
 export type Detail = Problem & {
+  exampleInput?: string;
+  exampleOutput?: string;
   description: string;
   inputFormat: string;
   outputFormat: string;
@@ -22,7 +24,10 @@ export type Submission = {
       stderrTruncated: boolean;
     }
 );
-export type Session = { token: string; user: { id: number; email: string } };
+export type Session = {
+  token: string;
+  user: { id: number; email: string; role?: "student" | "instructor" };
+};
 export class RequestFailure extends Error {
   constructor(
     message: string,

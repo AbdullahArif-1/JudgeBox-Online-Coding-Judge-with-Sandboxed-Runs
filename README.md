@@ -1,5 +1,9 @@
 # JudgeBox
 
+**Sprint 3 draft** · [Instructor publishing and integration contract](docs/sprint-3-integration.md). The live form requires an instructor role. The current seed has no instructor and the PostgreSQL publication method is pending. The Sprint 2 demo uses a pinned backend.
+
+Abdullah used OpenAI Codex to inspect the repository, draft the interface contract, implement the publication route and form, and run tests. Express publication tests inject a repository and browser tests intercept API calls. Linux judge and PostgreSQL regression tests run separately. Successful instructor persistence still needs independent verification.
+
 **Sprint 2** · [Start the live React, Express, PostgreSQL and Linux judge demo](docs/live-demo.md) · [OpenAPI reference](docs/openapi.json)
 
 JudgeBox is a Linux terminal prototype for the Operating Systems Lab (CC323L) at the University of Management and Technology, Lahore. Sprint 1 studies how a parent process compiles a controlled C or C++ fixture, redirects its streams and collects its termination status.
@@ -38,7 +42,7 @@ make memcheck
 
 Docker Engine with the Compose plugin can run the same suite from this checkout. Use `docker compose build core-dev` followed by `docker compose run --rm -T core-dev bash -ec 'make clean && make test && make demo && make memcheck'`. The [presentation guide](docs/sprint-demo.md) includes manual CLI requests and process inspection.
 
-The website lives on the separate `feat/frontend-sprint-1` review branch. In its checkout, use `cd frontend`, `npm ci` and `npm run dev -- --port 5173 --strictPort`, then open http://127.0.0.1:5173. Website verdicts and worker measurements are simulated. [Website setup and tests](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/blob/feat/frontend-sprint-1/docs/website.md)
+For the merged Sprint 1 prototype, use `cd frontend`, `npm ci` and `npm run dev -- --port 5173 --strictPort`, then open http://127.0.0.1:5173. Prototype verdicts and worker measurements are simulated. [Website setup and tests](docs/website.md)
 
 ## Repository map and Sprint 1 progress
 
@@ -53,3 +57,7 @@ The website lives on the separate `feat/frontend-sprint-1` review branch. In its
 The public repository contains a trusted-fixture demonstration. Compilers may spawn helpers. The registered execution fixtures must terminate without spawning descendants. The terminal protocol returns bounded output and a verdict for each job ID. Address-space enforcement alone cannot establish a Memory Limit Exceeded verdict. See the [LMS evidence](docs/evidence/sprint-1/README.md).
 
 The [requirements tracker](docs/requirements.md) uses the lead's provisional requirements until the teacher handbook is available. See the [backlog](docs/backlog.md), [test procedures](docs/testing.md), [AI disclosure](docs/ai-usage.md) and [contribution workflow](docs/team-workflow.md). Changes use owner branches, Linux verification and teammate review.
+
+## Sprint 3 and 4 assistance
+
+OpenAI Codex assisted Abdullah Arif with instructor publication, compiler and runner cleanup, the Linux demonstration, tests, viva notes and live routing. Zain?s PostgreSQL and leaderboard changes are a separate dependency. Independent review is pending.

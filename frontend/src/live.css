@@ -41,3 +41,22 @@
 .live .table-wrap .btn {
   white-space: nowrap;
 }
+.publication {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+}
+.publication h2 {
+  margin: 22px 0 4px;
+  font-size: 1rem;
+}
+.publication label,
+.publication input {
+  min-width: 0;
+}
+.publication input[readonly] {
+  color: var(--muted);
+  background: var(--subtle);
+}
+.publication .actions {
+  margin-top: 16px;
+}

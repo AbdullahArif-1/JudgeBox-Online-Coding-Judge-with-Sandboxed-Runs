@@ -23,6 +23,8 @@ static int open_channels(channels fds, int separate_errors)
 {
     for (int i = 0; i < CHANNELS; i++) {
         if (i == ERRORS && !separate_errors) continue;
+        /* A socket lets send suppress SIGPIPE if stdin closes early.
+         * pipe2 sets close-on-exec when each other channel is created. */
         int rc = i == INPUT ? socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds[i])
                             : pipe2(fds[i], O_CLOEXEC);
         if (rc < 0) return -1;
@@ -42,12 +44,18 @@ static void launch_failure(int fd, int error)
 {
     ssize_t n;
     do { n = write(fd, &error, sizeof(error)); } while (n < 0 && errno == EINTR);
+    /* No exec will close the report pipe on this failure path. */
+    close(fd);
+    close(STDIN_FILENO);
+    close(STDOUT_FILENO);
+    close(STDERR_FILENO);
     _exit(127);
 }
 
 static void launch(const jb_command *c, channels fds)
 {
     int report = fds[LAUNCH][1];
+    /* Child: dup2 connects descriptors 0, 1 and 2 before applying limits. */
     int sources[] = {fds[INPUT][1], fds[OUTPUT][1],
                      c->err ? fds[ERRORS][1] : fds[OUTPUT][1]};
     for (int target = 0; target < 3; target++) {
@@ -66,6 +74,7 @@ static void launch(const jb_command *c, channels fds)
         int error = c->policy->child_setup(c->limits);
         if (error) launch_failure(3, error);
     }
+    /* Success replaces this process and closes fd 3. Only failure returns. */
     execvp(c->argv[0], c->argv);
     launch_failure(3, errno);
 }
@@ -82,6 +91,8 @@ static uint64_t microseconds(struct timeval t)
 
 static int reap(pid_t pid, jb_process *p)
 {
+    /* Unlike waitpid, wait4 also reports CPU and peak memory. WNOHANG
+     * leaves the parent free to drain both pipes while the child runs. */
     struct rusage usage;
     pid_t got;
     do { got = wait4(pid, &p->wait_status, WNOHANG, &usage); } while (got < 0 && errno == EINTR);
@@ -104,6 +115,7 @@ static int drain(int *fd, jb_capture *capture)
         return 0;
     }
     size_t used = (size_t)n;
+    /* Keep reading after truncation so the writer cannot block on a full pipe. */
     size_t room = sizeof(capture->data) - capture->len;
     if (used > room) {
         used = room;
@@ -158,6 +170,33 @@ static int supervise(const jb_command *c, channels fds, pid_t pid, uint64_t star
     }
 }
 
+static int supervise_child(const jb_command *c, channels fds, pid_t pid, uint64_t start)
+{
+    /* Parent: keeping a copy of a writer open would prevent EOF. */
+    for (int i = 0; i < CHANNELS; i++) release(&fds[i][1]);
+    if (supervise(c, fds, pid, start) < 0) {
+        int error = errno;
+        /* Stop and reap only a child we still own. Preserve the first error. */
+        if (!c->process->waited && error != ECHILD) {
+            kill(pid, SIGKILL);
+            pid_t got;
+            do { got = waitpid(pid, &c->process->wait_status, 0); }
+            while (got < 0 && errno == EINTR);
+            c->process->waited = got == pid;
+        }
+        return error;
+    }
+
+    /* An errno here distinguishes setup failure from a program exiting 127. */
+    int child_error;
+    ssize_t n;
+    do { n = read(fds[LAUNCH][0], &child_error, sizeof(child_error)); }
+    while (n < 0 && errno == EINTR);
+    if (n < 0) return errno;
+    if (n == 0) return 0;
+    return n == (ssize_t)sizeof(child_error) ? child_error : EIO;
+}
+
 jb_error jb_execute(const jb_command *c)
 {
     channels fds = {{-1,-1}, {-1,-1}, {-1,-1}, {-1,-1}};
@@ -169,27 +208,9 @@ jb_error jb_execute(const jb_command *c)
         pid_t pid = fork();
         if (pid < 0) error = errno;
         else if (pid == 0) launch(c, fds);
-        else {
-            for (int i = 0; i < CHANNELS; i++) release(&fds[i][1]);
-            if (supervise(c, fds, pid, milliseconds(start)) < 0) {
-                error = errno;
-                if (!c->process->waited && error != ECHILD) {
-                    kill(pid, SIGKILL);
-                    pid_t got;
-                    do { got = waitpid(pid, &c->process->wait_status, 0); }
-                    while (got < 0 && errno == EINTR);
-                    c->process->waited = got == pid;
-                }
-            } else {
-                int child_error;
-                ssize_t n;
-                do { n = read(fds[LAUNCH][0], &child_error, sizeof(child_error)); }
-                while (n < 0 && errno == EINTR);
-                if (n < 0) error = errno;
-                else if (n > 0) error = n == (ssize_t)sizeof(child_error) ? child_error : EIO;
-            }
-        }
+        else error = supervise_child(c, fds, pid, milliseconds(start));
     }
+    /* Also closes partially opened channels if setup or fork failed. */
     for (int i = 0; i < CHANNELS; i++) {
         release(&fds[i][0]);
         release(&fds[i][1]);

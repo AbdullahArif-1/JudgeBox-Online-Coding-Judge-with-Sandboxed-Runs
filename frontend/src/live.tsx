@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  PlusCircle,
   RotateCcw,
   Send,
   Sun,
@@ -18,6 +19,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Heading, Mark } from "./ui";
+import { Publish } from "./Publish";
 import { explain, request, RequestFailure } from "./api";
 import type { Detail, Language, Problem, Session, Submission } from "./api";
 import c from "./echo.c?raw";
@@ -29,7 +31,9 @@ import "./live.css";
 
 const Editor = lazy(() => import("./Editor"));
 const fixtures = { c, cpp };
+const publishHash = "#/instructor/publish";
 const titles = {
+  publish: "Publish problem",
   catalogue: "Problem catalogue",
   workspace: "Coding workspace",
   records: "Saved submissions",
@@ -156,7 +160,10 @@ function Lab({
   session: Session;
   leave: (expired: boolean) => void;
 }) {
-  const [page, setPage] = useState<keyof typeof titles>("catalogue");
+  const instructor = session.user.role === "instructor";
+  const [page, setPage] = useState<keyof typeof titles>(
+    instructor && location.hash === publishHash ? "publish" : "catalogue",
+  );
   const [dark, setDark] = useState(true),
     [menu, setMenu] = useState(false);
   const [list, setList] = useState<Problem[]>([]),
@@ -171,6 +178,22 @@ function Lab({
     [lookup, setLookup] = useState("");
   const pending = useRef(false);
   const token = session.token;
+  useEffect(() => {
+    const base = location.pathname + location.search;
+    const current = base + (page === "publish" ? publishHash : "");
+    history.replaceState(null, "", current);
+    function navigate() {
+      if (pending.current || !instructor) {
+        history.replaceState(null, "", current);
+        return;
+      }
+      setMenu(false);
+      setError("");
+      setPage(location.hash === publishHash ? "publish" : "catalogue");
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [page, instructor]);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     return () => {
@@ -241,6 +264,7 @@ function Lab({
   function select(id: number) {
     void perform("Opening problem…", async () => {
       const data = await request<{ problem: Detail }>("/problems/" + id, token);
+      if (data.problem.id !== id) throw new Error();
       setProblem(data.problem);
       reset("c");
       setPage("workspace");
@@ -303,6 +327,20 @@ function Lab({
             <BookOpen size={17} />
             Problems
           </button>
+          {instructor && (
+            <button
+              className={"nav-item " + (page === "publish" ? "active" : "")}
+              disabled={!!busy}
+              onClick={() => {
+                setMenu(false);
+                setError("");
+                setPage("publish");
+              }}
+            >
+              <PlusCircle size={17} />
+              Publish problem
+            </button>
+          )}
           {problem && (
             <button
               className={"nav-item " + (page === "workspace" ? "active" : "")}
@@ -333,7 +371,7 @@ function Lab({
           </div>
           <div className="account">
             <strong>{session.user.email}</strong>
-            <small>Student</small>
+            <small>{instructor ? "Instructor" : "Student"}</small>
           </div>
           <button
             className="icon"
@@ -377,6 +415,14 @@ function Lab({
             <p className="inline-error" role="alert">
               {error}
             </p>
+          )}
+          {page === "publish" && instructor && (
+            <Publish
+              token={token}
+              busy={!!busy}
+              perform={perform}
+              open={select}
+            />
           )}
           {page === "catalogue" && (
             <>
@@ -471,6 +517,14 @@ function Lab({
                   </div>
                   <div className="statement-body">
                     <p>{problem.description}</p>
+                    {problem.exampleInput && problem.exampleOutput && (
+                      <section className="example">
+                        <span>Example input</span>
+                        <pre>{problem.exampleInput}</pre>
+                        <span>Example output</span>
+                        <pre>{problem.exampleOutput}</pre>
+                      </section>
+                    )}
                     {[
                       ["Input format", problem.inputFormat],
                       ["Output format", problem.outputFormat],
@@ -564,6 +618,8 @@ function Site() {
     <Lab
       session={session}
       leave={(ended) => {
+        if (!ended)
+          history.replaceState(null, "", location.pathname + location.search);
         setExpired(ended);
         setSession(undefined);
       }}
