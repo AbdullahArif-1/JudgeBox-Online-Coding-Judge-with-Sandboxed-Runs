@@ -8,7 +8,7 @@ JudgeBox lets instructors publish programming problems and students submit C or 
 
 **Operating Systems Lab · CC323L** · University of Management and Technology, Lahore
 
-**Demo** — [Open the current branch](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/tree/feat/judgebox-black-ui) and run it in GitHub Codespaces or Docker. Public URL and demo video pending.
+**Demo** — [Run JudgeBox in Codespaces or Docker](#run-it-locally). Public URL and demo video pending.
 
 <details>
 <summary>See the coding workspace and instructor form</summary>
@@ -96,14 +96,12 @@ The process probe is bounded and nonrecursive. The memory probe requests space w
 
 ## Run it locally
 
-These instructions use `feat/judgebox-black-ui`, which includes the current interface and isolated judge.
-
-**GitHub Codespaces** — Select that branch on GitHub, choose **Code → Codespaces** and open a codespace for it. Wait for the development container to finish, then skip to [Start the services](#start-the-services).
+**GitHub Codespaces** — Select `main` on GitHub, choose **Code → Codespaces** and open a codespace for it. Wait for the development container to finish, then skip to [Start the services](#start-the-services).
 
 **Linux or WSL2** — Use x86-64 Linux with Docker Engine and Compose v2. The kernel must support Landlock ABI 3+, seccomp, cgroup v2 and tracing a direct child. If these checks fail in Codespaces or locally, switch to a compatible Linux VM and leave the sandbox enabled.
 
 ```sh
-git clone --branch feat/judgebox-black-ui https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
+git clone --branch main https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
 cd JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs
 ```
 
