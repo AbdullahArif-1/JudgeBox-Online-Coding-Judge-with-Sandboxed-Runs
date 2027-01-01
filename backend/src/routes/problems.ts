@@ -25,7 +25,7 @@ export function problemRouter(repositories: ReadRepositories) {
       if (user.role !== "instructor") throw new ApiError("FORBIDDEN");
       next();
     },
-    jsonBody(8192),
+    jsonBody(128 * 1024),
     async (req, res) => {
       const input = publication(req.body, res.locals.userId);
       if (!repositories.publishProblem)

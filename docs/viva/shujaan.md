@@ -1,12 +1,12 @@
-# Shujaan?s OS viva guide
+# Shujaan’s OS viva guide
 
-Abdullah Arif completed the remaining integration work while covering Shujaan?s absence, assisted by OpenAI Codex. Use this guide to explain and reproduce the behaviour yourself.
+Abdullah Arif completed the remaining integration work while covering Shujaan’s absence, assisted by OpenAI Codex. Use this guide to explain and reproduce the behaviour yourself.
 
 ## Follow one job
 
-1. React sends the selected problem ID and approved starter to Express. The server checks the published problem and source digest. The database assigns a submission ID. Two attempts on one problem have different submission IDs.
+1. React sends the selected problem ID and student source to Express. The server loads the published cases and records the submitted source digest. The database assigns a submission ID. Two attempts on one problem have different submission IDs.
 2. The backend judge adapter connects to /ipc/live.sock. For a terminal demonstration, core/src/client.c opens its own AF_UNIX stream instead. Both clients speak JBOX v1. A socket is a two-way local byte stream. Its pathname lets another process find the listening endpoint.
-3. core/src/server.c accepts a new descriptor and retains the listener. core/src/socket.c reads a 16-byte header, checks magic, version, type, fixture and length, then reads exactly that many input bytes. Integers use network byte order. The request limit is 32768 bytes.
+3. core/src/server.c accepts a new descriptor and retains the listener. core/src/socket.c reads a 16-byte header, checks magic, version, type, fixture and length, then reads exactly that many input bytes. Integers use network byte order. Kind 3 adds a four-byte length and up to 65536 source bytes before the 32768-byte case block.
 4. The parent associates a client descriptor with the job ID. It rejects duplicate active IDs. Workers may finish out of order. The parent matches the result to the waiting client, sends a 20-byte header followed by bounded stdout and stderr, then closes that connection. The client checks the ID too. The API saves the outcome under the original submission ID.
 5. A short read is normal. Advance by the actual count. Zero on a nonempty read means EOF. EOF halfway through a header is failure. poll waits for readiness, then nonblocking recv or send moves bytes. Recompute remaining time from one monotonic deadline, including after EINTR. Otherwise a slow sender could reset the timer with each byte. The request budget is one second. The terminal client allows 60 seconds for a judged reply.
 
@@ -79,10 +79,10 @@ compose.yaml connects services. demo/Dockerfile builds this checkout. demo/prepa
 
 ## Two-minute demonstration
 
-**0?30 seconds.** Show docker compose ps and the private forwarded port. Explain that the browser speaks HTTP to Express and the judge listens only on a Linux socket. Sign in privately and open an Echo problem.
+**0–30 seconds.** Show docker compose ps and the private forwarded port. Explain that the browser speaks HTTP to Express and the judge listens only on a Linux socket. Sign in privately and open an Echo problem.
 
-**30?60 seconds.** Submit the unchanged C starter. Point out the problem ID and new submission ID. Explain how the parent reads a bounded frame and places the job in the FIFO. A worker compiles and runs the approved fixture with redirected streams.
+**30–60 seconds.** Submit the unchanged C starter. Point out the problem ID and new submission ID. Explain how the parent reads a bounded frame and places the job in the FIFO. A worker compiles and runs the submitted program with redirected streams.
 
-**60?90 seconds.** Show the verdict and reopen the same ID from Submissions. Explain why the ID matters when two workers finish in reverse order. Show the leaderboard and explain why repeating an acceptance earns no extra point.
+**60–90 seconds.** Show the verdict and reopen the same ID from Submissions. Explain why the ID matters when two workers finish in reverse order. Show the leaderboard and explain why repeating an acceptance earns no extra point.
 
 **90?120 seconds.** Show make test-protocol and point to the partial-frame test. Explain how a deadline releases a stalled reader, why closing a pipe matters and how a later valid request succeeds. Sign out.

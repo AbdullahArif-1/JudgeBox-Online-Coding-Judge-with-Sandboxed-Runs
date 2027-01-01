@@ -26,6 +26,8 @@ jobs:
         run: |
           bash demo/compose build judge app setup verify
           docker compose up -d --wait --wait-timeout 150
+      - name: Bounded resource and isolation checks
+        run: bash demo/recovery.sh
       - name: Linux, backend, PostgreSQL and real daemon suites
         run: bash demo/compose run --rm verify
       - name: Check all three lockfiles

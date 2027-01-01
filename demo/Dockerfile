@@ -7,9 +7,12 @@ RUN npm run lint && npm run build:live
 
 FROM node:24-bookworm-slim AS backend
 WORKDIR /work
-COPY backend/ backend/
 WORKDIR /work/backend
-RUN npm ci --ignore-scripts --no-fund --no-audit && npm --prefix db ci --ignore-scripts --no-fund --no-audit && npm run build
+COPY backend/package*.json ./
+COPY backend/db/package*.json db/
+RUN npm ci --ignore-scripts --no-fund --no-audit && npm --prefix db ci --ignore-scripts --no-fund --no-audit
+COPY backend/ ./
+RUN npm run build
 COPY demo/*.mjs ./
 
 FROM ubuntu:24.04 AS core
@@ -31,7 +34,7 @@ COPY --from=backend --chown=1000:1000 /work/backend /work/backend
 ENV JUDGEBOX_CORE=/work HOME=/tmp
 WORKDIR /work/backend
 ENTRYPOINT ["bash","-ec","export TEST_DATABASE_URL=postgres://postgres:$(cat /keys/admin)@db/judgebox; exec \"$@\"","--"]
-CMD ["bash","-ec","make -C /work test && npm run typecheck && npm test && npm --prefix db test && node --test test/publication/postgres.test.js && timeout 150 node --test test/judge/*.test.js"]
+CMD ["bash","-ec","make -C /work test && npm run typecheck && npm test && npm --prefix db test && node --test test/publication/postgres.test.js && timeout 150 setpriv --reuid=19043 --regid=19043 --clear-groups node --test test/judge/*.test.js"]
 
 FROM backend AS app
 COPY --from=web /site/dist ./public

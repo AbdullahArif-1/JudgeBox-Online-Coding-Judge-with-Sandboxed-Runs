@@ -128,7 +128,7 @@ export function createPostgresRepositories(
         (
           await rows<JudgeConfig>(
             `SELECT problem_id::float8 AS "problemId", language,
-        fixture_id AS "fixtureId", source_sha256 AS "sourceSha256", stdin
+        fixture_id AS "fixtureId", source_sha256 AS "sourceSha256", stdin, expected, hidden AS "hiddenCases"
         FROM test_cases JOIN problems ON problems.id=problem_id
         WHERE problem_id=$1 AND language=$2 AND published`,
             [problemId, language],

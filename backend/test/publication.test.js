@@ -99,7 +99,7 @@ test("instructor publishes Echo and students see only its public fields", async 
     inputFormat: "One line of text.",
     outputFormat: "The same line, including its newline.",
     constraints:
-      "One server-configured case using the approved C or C++ source.",
+      "C17 or C++17. 128 MiB and 500 ms per case.",
   };
   assert.deepEqual(writes[0], {
     ...detail,
@@ -148,7 +148,7 @@ test("rejects malformed, privileged or incompatible payloads before storage", as
     "null",
     [],
     {},
-    " ".repeat(8192) + JSON.stringify(input),
+    " ".repeat(131072) + JSON.stringify(input),
   ];
   for (const key of Object.keys(input))
     for (const value of [undefined, null, 7, {}, [], "", "  ", "a".repeat(257)])
@@ -226,4 +226,23 @@ test("when repositories exclude a draft, neither detail nor submission allocates
     404,
   );
   assert.equal(repos.rows.size, 0);
+});
+
+test("custom publication keeps multiline cases private and bounds the whole packet", async (t) => {
+  const {request, teacher, learner, writes} = await setup(t);
+  const hidden = {input:"301\n504", output:"805"};
+  const custom = {
+    configuration:"custom", title:"Addition", description:"Read two lines.\nPrint their sum.",
+    exampleInput:"1\n2", exampleOutput:"3", hiddenCases:[hidden],
+  };
+  for (const hiddenCases of [null, [null], [{...hidden, id:1}], Array(8).fill(hidden),
+      [{...hidden,input:"é".repeat(2048)}], Array(7).fill({input:"1".repeat(4095),output:"x".repeat(4095)})])
+    assert.equal((await request("problems", teacher, {...custom,hiddenCases})).status,400);
+  assert.equal(writes.length,0);
+  assert.equal((await request("problems", teacher, custom)).status,201);
+  assert.deepEqual(writes[0].hiddenCases, [hidden]);
+  const detail = (await request("problems/42", learner)).data.problem;
+  assert.equal(detail.exampleInput, custom.exampleInput);
+  assert.equal(detail.exampleOutput, "3");
+  assert.doesNotMatch(JSON.stringify(detail), /hiddenCases|301|504|805/);
 });

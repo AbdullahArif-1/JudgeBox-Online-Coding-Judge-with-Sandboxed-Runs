@@ -70,7 +70,7 @@ static int watch_workers(void)
 
 static jb_error execute(const jb_job *job, jb_response *result)
 {
-    jb_error rc = jb_execute_fixture(job, result);
+    jb_error rc = job->source_len ? jb_submit(job, result) : jb_execute_fixture(job, result);
     /* One notification per completion; pool_collect retrieves the actual frame. */
     if (sem_post(finished) < 0) return JB_SYSTEM;
     return rc;
@@ -138,8 +138,8 @@ static int collect_ready(struct daemon *d)
         if (rc != JB_OK || child_exited) return -1;
         struct client *c = find(d, r.id);
         if (!c || !c->dispatched) return -1;
-        fprintf(stderr, "job=%u wall_ms=%llu user_us=%llu system_us=%llu max_rss_kib=%llu\n",
-                r.id, (unsigned long long)r.execution.process.elapsed_ms,
+        fprintf(stderr, "job=%u verdict=%d errno=%d wall_ms=%llu user_us=%llu system_us=%llu max_rss_kib=%llu\n",
+                r.id, r.verdict, r.execution.process.os_error, (unsigned long long)r.execution.process.elapsed_ms,
                 (unsigned long long)r.execution.process.user_us,
                 (unsigned long long)r.execution.process.system_us,
                 (unsigned long long)r.execution.process.max_rss_kib);

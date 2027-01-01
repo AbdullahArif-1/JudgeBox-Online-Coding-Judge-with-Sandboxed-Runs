@@ -13,7 +13,7 @@ const complete = {
   stderrTruncated: false,
 };
 
-test("authenticated, exact Echo sources only, no client judge options", async (t) => {
+test("authenticated, student source, no client judge options", async (t) => {
   const repos = repository();
   const api = await listen(t, repos, async () => complete);
   const body = sample();
@@ -32,15 +32,15 @@ test("authenticated, exact Echo sources only, no client judge options", async (t
   for (const patch of [
     { problemId: 0 },
     { source: 5 },
+    { source: body.source + "\0" },
+    { source: " " },
     { source: "é".repeat(32769) },
   ])
     assert.equal((await api.post({ ...body, ...patch })).status, 400);
   for (const patch of [
     { problemId: 32 },
     { language: "py" },
-    { language: "cpp" },
-    { source: body.source.trim() },
-    { source: body.source + "\0" },
+
   ])
     assert.equal((await api.post({ ...body, ...patch })).status, 422);
   assert.equal((await api.post({ ...body, problemId: 91 })).status, 404);
@@ -59,6 +59,9 @@ test("authenticated, exact Echo sources only, no client judge options", async (t
     assert.equal((await api.post(body)).status, 503);
   }
   assert.equal(repos.rows.size, 0);
+  repos.getJudgeProblem = original;
+  const changed = { ...body, source: "int main(void){return 0;}" };
+  assert.equal((await api.post(changed)).status, 201);
 });
 
 test("pending before execution, owner-only GET after listener restart, public projection", async (t) => {

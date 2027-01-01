@@ -44,7 +44,7 @@ export async function seedLabs(pool, password = process.env.DEMO_PASSWORD) {
 }
 
 export async function record(repo, userId, problemId, verdict) {
-  const { sourceSha256 } = await repo.getJudgeProblem(problemId, "c");
+  const sourceSha256 = "0".repeat(64); // Synthetic records in disposable fixtures only.
   const { id } = await repo.createSubmission({ userId, problemId, language: "c", sourceSha256 });
   if (verdict) await repo.finishSubmission(id, {
     status: "completed", verdict, stdout: "", stderr: "",
@@ -54,19 +54,26 @@ export async function record(repo, userId, problemId, verdict) {
 }
 
 // Shared by the live setup and the disposable scoring fixture.
-export async function seedAccounts(client, password) {
+export async function seedAccounts(client, password, passwordFor = () => password) {
   const repo = createPostgresRepositories(client);
   async function account(alias, role = "student") {
-    const email = alias.toLowerCase().replaceAll(" ", "-") + "@example.test";
+    const name = alias.toLowerCase().replaceAll(" ", "-");
+    const email = name + "@example.test";
+    const ownPassword = passwordFor(name);
     const existing = await repo.findUserByEmail(email);
     if (existing) {
-      if (existing.role !== role || !(await compare(password, existing.passwordHash)))
-        throw new Error("Demo account mismatch");
+      if (existing.role !== role) throw new Error("Demo account mismatch");
+      if (!(await compare(ownPassword, existing.passwordHash))) {
+        // Upgrade only a recognized shared demo credential from the old stack.
+        if (!(await compare(password, existing.passwordHash))) throw new Error("Demo account mismatch");
+        await client.query("UPDATE users SET password_hash=$1 WHERE id=$2",
+          [await hash(ownPassword, 12), existing.id]);
+      }
       return existing.id;
     }
     const { rows: [row] } = await client.query(
       "INSERT INTO users(email,password_hash,role,display_name) VALUES ($1,$2,$3,$4) RETURNING id::float8",
-      [email, await hash(password, 12), role, alias],
+      [email, await hash(ownPassword, 12), role, alias],
     );
     return row.id;
   }

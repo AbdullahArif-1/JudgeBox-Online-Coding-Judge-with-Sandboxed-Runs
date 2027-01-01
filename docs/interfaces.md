@@ -42,3 +42,20 @@ IDs are chosen by clients and must be unique among admitted jobs. A duplicate or
 The operator selects a trusted directory containing echo.c and echo.cpp. The answer for this exercise is the exact byte sequence `JudgeBox\n`. Each exercise uses 1 CPU second, 131072 KiB address space and a 500 ms wall deadline. The client selects the exercise that supplies those settings. The public v1 wire format does not encode caller-selected expectations, limits or measurements. Timing and usage appear in the daemon log. Queue admission and duplicate messages use the existing verdict range.
 
 A frame has a one-second transfer deadline. The CLI allows 60 seconds for its result. Executing jobs have a 15-second supervisor budget beyond the normal 500 ms run deadline. After a worker's completion notice, a three-second watchdog bounds blocking pool collection using Linux pidfds. SIGTERM and SIGINT stop intake and drain admitted work. Unexpected worker exit fails outstanding requests, stops the pool and exits the service.
+
+## Student submissions
+
+The web adapter uses version 1, kind 3. Bytes 6–7 select C (1) or C++ (2).
+The ID and case-block length follow at offsets 8 and 12. Offset 16 holds a
+32-bit source length. Send 1–65536 source bytes, then 1–8 cases in up to
+32768 bytes total. Each case contains two 32-bit lengths followed by input
+and expected stdout. All integers are unsigned big-endian. The first case
+is public. Kind 2 returns only that case's streams or compiler diagnostics,
+with the verdict of the first failed case or Accepted. No expected bytes
+go to the executable. Hidden cases can affect the verdict and total time.
+
+The FIFO copies jb_job.source and source_len alongside the case block in
+input. Worker IPC v2 uses explicit lengths and fixed storage. Kind 1 still
+serves local fixtures. In jb_process, memory_denied records a traced
+allocation failure before classification. The worker sends verdict 5 when
+this flag is set. Neither a high RSS nor SIGSEGV sets the flag.

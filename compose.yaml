@@ -41,11 +41,19 @@ services:
       dockerfile: demo/Dockerfile
       target: core
     network_mode: none
+    user: "19042:19042"
     init: true
+    restart: "on-failure:5"
+    read_only: true
+    mem_limit: 1280m
+    pids_limit: 64
+    cpus: 2
+    tmpfs:
+      - /scratch:exec,nosuid,nodev,size=128m,uid=19042,gid=19042,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - ipc:/tmp
+      - sandbox-ipc:/tmp
     healthcheck:
       test: ["CMD-SHELL","test -S /tmp/live.sock"]
       interval: 2s
@@ -53,6 +61,7 @@ services:
       retries: 30
   app:
     <<: *app
+    user: "19042:19042"
     depends_on:
       setup: {condition: service_completed_successfully}
       judge: {condition: service_healthy}
@@ -60,13 +69,15 @@ services:
       - "127.0.0.1:${DEMO_PORT:-3180}:3000"
     volumes:
       - runtime:/keys:ro
-      - ipc:/ipc:ro
+      - sandbox-ipc:/ipc:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
       interval: 3s
       timeout: 3s
       retries: 20
   verify:
+    tmpfs:
+      - /scratch:exec,nosuid,nodev,size=128m,uid=19043,gid=19043,mode=0700
     profiles: [test]
     build:
       context: .
@@ -103,4 +114,4 @@ volumes:
   keys:
   runtime:
   data:
-  ipc:
+  sandbox-ipc:

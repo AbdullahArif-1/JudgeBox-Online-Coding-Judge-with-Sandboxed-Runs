@@ -9,9 +9,9 @@ const errors = {
   PUBLICATION_CONFLICT: [409, "Problem already published."],
   INVALID_PROBLEM: [
     400,
-    "Provide a title and matching single-line examples for Echo.",
+    "Check the statement, example and hidden cases.",
   ],
-  UNSUPPORTED_FIXTURE: [422, "Unsupported demo fixture."],
+  UNSUPPORTED_FIXTURE: [422, "Unsupported problem or language."],
   RATE_LIMITED: [429, "Too many login attempts."],
   CAPACITY_REACHED: [429, "Execution capacity reached."],
   INTERNAL_ERROR: [500, "Internal server error."],
