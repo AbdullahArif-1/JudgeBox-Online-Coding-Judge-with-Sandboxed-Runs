@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 110" fill="none">
+  <defs>
+    <linearGradient id="trace">
+      <stop stop-color="#13ba89" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#25c999" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#53efbd"/>
+    </linearGradient>
+    <pattern id="pins" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle r="1" cx="6" cy="6" fill="#21a27f" opacity=".45"/>
+    </pattern>
+  </defs>
+  <rect width="320" height="110" fill="url(#pins)"/>
+  <g stroke="url(#trace)" stroke-width="1.2">
+    <path d="M0 42H110L146 78H234L270 42H294"/>
+    <path d="M0 18H110L143 51H190L235 6H271"/>
+    <path d="M0 66H110L134 90H246L282 54H330"/>
+    <path d="M54 30H110L143 63H204L249 18H306"/>
+    <path d="M90 102H258L282 78H330"/>
+    <path d="M0 6H110L134 30H186"/>
+  </g>
+  <g fill="#28cfa3">
+    <circle cx="186" cy="30" r="3"/><circle cx="234" cy="78" r="3"/>
+    <circle cx="294" cy="42" r="3"/><circle cx="306" cy="18" r="3"/>
+  </g>
+</svg>

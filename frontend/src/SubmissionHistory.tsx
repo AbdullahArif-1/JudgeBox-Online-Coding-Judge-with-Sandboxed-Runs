@@ -58,7 +58,7 @@ export function SubmissionHistory({ token, open, busy, onExpired }: {
                 <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString()}</time>
               </small>
             </span>
-            <strong>{row.verdict ?? row.status}</strong>
+            <strong data-verdict={row.verdict ?? row.status}>{row.verdict ?? row.status}</strong>
           </button>
         ))}
     </section>

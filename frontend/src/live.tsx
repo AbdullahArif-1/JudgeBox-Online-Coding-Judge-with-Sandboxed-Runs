@@ -1,6 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowRight,
+  LockKeyhole,
+  Mail,
   BookOpen,
   Trophy,
   CircleCheck,
@@ -31,6 +34,7 @@ import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./style.css";
 import "./live.css";
+import "./obsidian.css";
 
 const Editor = lazy(() => import("./Editor"));
 const fixtures = { c, cpp };
@@ -55,9 +59,11 @@ function Login({
     expired ? "Your session expired. Sign in again." : "",
   );
   return (
-    <main className="content">
-      <section className="auth panel">
-        <Mark />
+    <main className="entry">
+      <div className="brand"><Mark />JudgeBox</div>
+      <div className="engine-art" aria-hidden="true" />
+      <section className="auth">
+        <div className="eyebrow"><Terminal size={16} /> Programming lab</div>
         <h1>Sign in to JudgeBox</h1>
         <p>
           Use your lab account to submit a program and retrieve its verdict.
@@ -84,7 +90,9 @@ function Login({
         >
           <label>
             Email
+            <Mail aria-hidden="true" size={18} />
             <input
+              placeholder="you@example.com"
               type="email"
               name="email"
               required
@@ -94,7 +102,9 @@ function Login({
           </label>
           <label>
             Password
+            <LockKeyhole aria-hidden="true" size={18} />
             <input
+              placeholder="Enter your password"
               name="password"
               type="password"
               autoComplete="current-password"
@@ -108,9 +118,11 @@ function Login({
           )}
           <button disabled={busy} className="btn primary">
             {busy ? "Signing in…" : "Sign in"}
+            <ArrowRight aria-hidden="true" />
           </button>
         </form>
       </section>
+      <div className="entry-spec"><Terminal size={15} />Linux judge <span /> C17 <span /> C++17</div>
     </main>
   );
 }
@@ -456,9 +468,12 @@ function Lab({
           )}
           {page === "catalogue" && (
             <>
-              <Heading title={titles.catalogue}>
-                Choose a problem to solve in C or C++.
-              </Heading>
+              <div className="collection">
+                <Heading title={titles.catalogue}>
+                  Choose a problem to solve in C or C++.
+                </Heading>
+                <span className="engine-art" aria-hidden="true" />
+              </div>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -472,15 +487,15 @@ function Lab({
                     {list.map((p) => (
                       <tr key={p.id}>
                         <td className="mono muted">{p.id}</td>
-                        <td>{p.title}</td>
+                        <td><span className="problem-name"><Code2 size={18} aria-hidden="true" />{p.title}</span></td>
                         <td>
                           <button
                             disabled={!!busy}
                             className="btn primary"
                             onClick={() => select(p.id)}
                           >
-                            <Code2 />
-                            Open {p.title}
+                            <span>Open<span className="visually-hidden"> {p.title}</span></span>
+                            <ArrowRight aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -546,7 +561,7 @@ function Lab({
                     <BookOpen size={16} />
                     Problem statement
                   </div>
-                  <div className="statement-body">
+                  <div className="statement-body" tabIndex={0}>
                     <p>{problem.description}</p>
                     {problem.exampleInput !== undefined && problem.exampleOutput !== undefined && (
                       <section className="example">
