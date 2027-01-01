@@ -7,23 +7,23 @@ self.MonacoEnvironment={getWorker:()=>new EditorWorker()}
 monaco.editor.defineTheme('judge-black', {
  base: 'vs-dark', inherit: true,
  rules: [
-  {token: 'keyword', foreground: '63EAC0'},
-  {token: 'number', foreground: 'FFC985'},
-  {token: 'string', foreground: 'FFBC94'},
-  {token: 'comment', foreground: '8D9B98'},
-  {token: 'identifier', foreground: 'E4ECE9'},
+  {token: 'keyword', foreground: 'F5F5F5', fontStyle: 'bold'},
+  {token: 'number', foreground: 'EFC88F'},
+  {token: 'string', foreground: 'D5BDA9'},
+  {token: 'comment', foreground: '929292'},
+  {token: 'identifier', foreground: 'D5D5D5'},
  ],
  colors: {
-  'editor.background': '#070909',
-  'editor.foreground': '#E4ECE9',
-  'editorLineNumber.foreground': '#7F8C8A',
-  'editorLineNumber.activeForeground': '#85F2CD',
-  'editorCursor.foreground': '#5FF5BB',
-  'editor.lineHighlightBackground': '#0F1917',
-  'editor.lineHighlightBorder': '#0F1917',
-  'editor.selectionBackground': '#185445',
-  'editorIndentGuide.background1': '#1E2C29',
-  'focusBorder': '#59DBAD',
+  'editor.background': '#080808',
+  'editor.foreground': '#D5D5D5',
+  'editorLineNumber.foreground': '#858585',
+  'editorLineNumber.activeForeground': '#F0F0F0',
+  'editorCursor.foreground': '#FFFFFF',
+  'editor.lineHighlightBackground': '#161616',
+  'editor.lineHighlightBorder': '#161616',
+  'editor.selectionBackground': '#3C3C3C',
+  'editorIndentGuide.background1': '#262626',
+  'focusBorder': '#AAAAAA',
  }
 })
 export default function Editor({initial,dark,language,change,run,submit}:{initial:string;dark:boolean;language:string;change:(value:string)=>void;run:()=>void;submit:()=>void}){
