@@ -2,6 +2,18 @@
 
 F2024266228 ? UMT Lahore ? Project leader
 
+## Live demonstration
+
+Begin at `core/src/submission.c`. The worker compiles source from stdin once,
+then forks a fresh static program per case. `sandbox.c` reduces filesystem
+access and filters system calls before exec. Explain why a compiler can
+create helpers but a student program cannot. A failed startup travels on
+descriptor 3. Close-on-exec means a successful exec closes that descriptor.
+The parent feeds stdin and drains stdout and stderr with poll so neither
+side waits forever on a full pipe. Show the controlled proof in the README
+and the [memory evidence](zain.md). The following terminal exercises use
+only the trusted fixture entry points.
+
 ## Terminal demonstration
 
 Run from the repository root on Linux with GCC, G++, Make and recent glibc. Tested locally in WSL. Repeat in Codespaces before the viva.
@@ -26,7 +38,8 @@ Point out the real parent PID, compiler exit, Echo input and matching output, ch
 - **supervise_child** closes the parent's copies of child endpoints. supervise alternates reap, deadline checks and I/O. feed advances by bytes actually sent and closes input at the end. drain reads even after capture fills. Waiting indefinitely first could block both sides when a pipe fills. The parent keeps draining after termination until EOF.
 - **reap** records raw status, CPU time and peak resident memory when wait4 returns the target PID. CPU time counts execution. Wall time includes waiting and sleeping. A zombie has exited but still needs its status collected. An orphan has lost its parent and is adopted by a subreaper or init. JudgeBox's daemon also handles orphaned compiler helpers.
 - **jb_run** validates the executable, input and policy, then repeats the same execution path with separate output and error buffers. jb_dispose_program checks the temporary path shape, unlinks the executable and removes its directory. A caller supplying an output path owns its cleanup.
-- **Web work**. frontend/src/Publish.tsx and live.tsx send the five public fields and open the returned problem ID. backend/src/app.ts authenticates API calls. routes/problems.ts checks the stored role and services/publication.ts validates the Echo request. Storage belongs to Zain. The separate branch above #39 connects standings. Express sends approved jobs over a private Unix socket to the daemon. The parent queues work, workers compile and run, and the API matches the returned job ID.
+- **Web work**. The instructor sends a statement, public example and hidden cases. Express rechecks the stored role. The worker receives the student program and server-owned cases. Only public streams and the final verdict return to the student.
+
 
 ## Lab concepts and Linux extensions
 
@@ -79,7 +92,7 @@ jb_apply_limits converts KiB to bytes for RLIMIT_AS and sets RLIMIT_CPU in secon
 22. How does descriptor 3 help? It reports setup errors and closes on successful exec.
 23. What protects instructor publishing? Authentication plus a trusted role check and storage recheck.
 24. Why use the returned ID? The database assigns it and concurrent inserts can change it.
-25. Is this a public sandbox? No. Only reviewed fixtures are supported.
+25. Is this a public sandbox? No. Use a dedicated supervised VM and verify the isolation tests before opening access.
 
 ## Practice on a scratch branch
 
@@ -99,7 +112,7 @@ On success I create another child. The same process code now starts Echo. In jud
 
 I also check elapsed time. A sleeping program can use almost no CPU and still take too long. When a configured deadline expires, I stop the child and collect its status. This prevents zombies. I close the channels and remove the temporary executable.
 
-Finally, Zain's verdict module checks termination and output. In the browser an instructor can publish an approved Echo exercise. The server checks the role and the browser opens the ID returned by storage. The judge stays behind a private socket.
+Finally, Zain's verdict module checks termination and output. In the browser an instructor can publish a custom exercise. The server checks the role and the browser opens the ID returned by storage. The judge stays behind a private socket.
 
 ## Local verification record
 

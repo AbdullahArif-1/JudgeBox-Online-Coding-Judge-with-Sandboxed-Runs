@@ -31,13 +31,13 @@ def check(source, verdict, language=1, hidden=False):
     assert actual == verdict, (actual, response)
     print(names[verdict], round((time.monotonic() - start) * 1000), "ms including compile", flush=True)
     if hidden:
-        assert out == err == flags == 0
+        assert response[20:] == b"4\n" and err == flags == 0
 
 
 double = '#include <stdio.h>\nint main(void){int x;scanf("%d",&x);printf("%d\\n",2*x);}'
 check(double, 0, hidden=True)
 check('#include <iostream>\nint main(){int n;std::cin>>n;std::cout<<2*n<<"\\n";}', 0, 2, True)
-check('#include <stdio.h>\nint main(){puts("4");}', 1, hidden=True)
+check('#include <stdio.h>\nint main(){int x=getchar();if(x==51)fputs("private",stderr);puts("4");}', 1, hidden=True)
 check('int main( {', 2)
 check('int main(){return 7;}', 3)
 check('int main(){for(;;){}}', 4)

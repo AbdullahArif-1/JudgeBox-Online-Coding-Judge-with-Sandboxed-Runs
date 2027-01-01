@@ -19,7 +19,7 @@ enum {
     DIAGNOSTICS_TRUNCATED = 1U << 8, DIAGNOSTICS_TOO_LONG = 1U << 9,
     OUT_TRUNCATED = 1U << 10, ERR_TRUNCATED = 1U << 11,
     ERR_TOO_LONG = 1U << 12, STDERR_TEXT = 1U << 13,
-    LARGE_USAGE = 1U << 14
+    LARGE_USAGE = 1U << 14, MEMORY_DENIED = 1U << 15
 };
 
 typedef struct {
@@ -56,6 +56,8 @@ int main(void)
         {.name = "exact output before parent deadline", .flags = RUN_TIMEOUT,
          .run_status = SIGKILL, .out = answer, .out_len = 7, .expected = answer,
          .expected_len = 7, .want = JB_TIME_LIMIT},
+        {.name = "allocation denial before kill", .run_status = SIGKILL,
+         .flags = MEMORY_DENIED, .want = JB_MEMORY_LIMIT},
         {.name = "same kill without deadline evidence", .run_status = SIGKILL,
          .out = answer, .out_len = 7, .expected = answer, .expected_len = 7,
          .want = JB_RUNTIME_ERROR},
@@ -241,6 +243,7 @@ int main(void)
         run.process.waited = !(test->flags & RUN_UNWAITED);
         run.process.wait_status = test->run_status;
         run.process.os_error = test->flags & RUN_OS_ERROR ? EPERM : 0;
+        run.process.memory_denied = !!(test->flags & MEMORY_DENIED);
         run.process.deadline_expired = !!(test->flags & RUN_TIMEOUT);
         if (test->flags & LARGE_USAGE) {
             run.process.elapsed_ms = UINT64_MAX;
@@ -270,13 +273,12 @@ int main(void)
         }
         if ((unsigned)got <= JB_INTERNAL_ERROR) observed |= 1U << (unsigned)got;
     }
-    /* JB_MEMORY_LIMIT is reserved until the interface supplies reliable proof. */
-    const unsigned supported = ((1U << (JB_INTERNAL_ERROR + 1)) - 1) & ~(1U << JB_MEMORY_LIMIT);
+    const unsigned supported = (1U << (JB_INTERNAL_ERROR + 1)) - 1;
     if (observed != supported) {
         fprintf(stderr, "FAIL verdict coverage: expected mask %#x, got %#x\n", supported, observed);
         failures++;
     }
     if (failures) return 1;
-    printf("PASS verdict table: %zu synthetic cases; all 7 supported verdicts\n", count);
+    printf("PASS verdict table: %zu synthetic cases; all 8 supported verdicts\n", count);
     return 0;
 }

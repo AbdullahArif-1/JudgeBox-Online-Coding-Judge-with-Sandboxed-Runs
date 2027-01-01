@@ -2,7 +2,7 @@
 
 ## Follow one job
 
-The editor sends a published problem ID, language and approved source. The API creates an attempt and uses its ID as the job ID. In core/src/server.c the parent calls jb_queue_push on admission, then jb_queue_pop and jb_pool_submit when a worker is free. Linux schedules the workers independently. jb_pool_collect returns the response ID so the parent can match a result to its waiting client. The socket layer handles partial reads and deadlines before queuing a complete job.
+The editor sends a published problem ID, language and student source. The API creates an attempt and uses its ID as the job ID. In core/src/server.c the parent calls jb_queue_push on admission, then jb_queue_pop and jb_pool_submit when a worker is free. Linux schedules the workers independently. jb_pool_collect returns the response ID so the parent can match a result to its waiting client. The socket layer handles partial reads and deadlines before queuing a complete job.
 
 Run `make test-queue`. Two real workers execute controlled callbacks. An atomic gate holds the first callback until the parent checks the second ID and output. The test rejects a duplicate active ID and checks for unreaped children after shutdown.
 
@@ -28,7 +28,7 @@ Stacked on #40 at 907769a, including #39 and the initial #37 contract. Use the e
 
 ## Shujaan — trusted cases and evidence
 
-- Unmodified examples/echo.c and examples/echo.cpp should show Accepted with the same ID on reopen. Use tests/integration/fixtures/wrong/echo.c only in the isolated test registry for Wrong Answer. Web edits should return 422 and preserve the editor.
+- Unmodified examples/echo.c and examples/echo.cpp should show Accepted with the same ID on reopen. Use tests/integration/fixtures/wrong/echo.c only in the isolated test registry for Wrong Answer. Web edits are compiled. A wrong answer should remain visible in private history.
 - A temporary Linux harness used jb_pool_start with jb_execute_fixture, the repository limits and a private temporary build directory. C job 41 and C++ job 42 returned Accepted. Job 50 returned Wrong Answer. This bypassed the socket.
 - A disposable PostgreSQL 16.16 run adapted db/verify-live.mjs locally to read history via HTTP with a simulated Accepted dispatch. Problem 4, attempts 11 then 10, matched the owner query after restarting PostgreSQL and the API. The second account could neither list them nor open either ID.
 - [390 px capture](../evidence/sprint-3/history-phone.png) uses simulated browser data. Double-click produced one POST. A lost reply led to reads only. A 504 with Location allowed a pending status lookup. Logout cleared results.

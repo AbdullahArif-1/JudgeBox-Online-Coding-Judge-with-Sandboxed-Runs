@@ -12,7 +12,7 @@ type Props = {
 
 export function Publish({ token, busy, perform, open }: Props) {
   const [custom, setCustom] = useState(true);
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(0);
   const [created, setCreated] = useState<Problem>();
   const [validation, setValidation] = useState("");
 

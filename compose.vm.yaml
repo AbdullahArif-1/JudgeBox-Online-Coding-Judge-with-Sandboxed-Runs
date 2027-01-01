@@ -1,0 +1,22 @@
+services:
+  db:
+    restart: unless-stopped
+  app:
+    restart: unless-stopped
+  judge:
+    restart: unless-stopped
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      app: {condition: service_healthy}
+    environment:
+      JUDGEBOX_DOMAIN: ${JUDGEBOX_DOMAIN:?Set the VM hostname}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy-config:/config
+volumes:
+  certificates:
+  proxy-config:

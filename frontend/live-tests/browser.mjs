@@ -59,11 +59,12 @@ try {
     await screenshot("login");
     await login("instructor");
     await button("Publish problem").click();
-    const title = "Double a number " + Date.now();
+    const title = "Double a number · " + new Date().toISOString().slice(11, 19);
     await page.getByLabel("Problem title").fill(title);
     await page.getByLabel("Problem statement").fill("Read one integer and print twice its value.");
     await page.getByLabel("Example input").fill("5");
     await page.getByLabel("Example output").fill("10");
+    await page.getByLabel("Hidden case count").selectOption("1");
     await page.getByLabel("Hidden input 1").fill("3927");
     await page.getByLabel("Expected output 1").fill("7854");
     await screenshot("publish");
@@ -98,7 +99,8 @@ try {
     await edit('#include <stdio.h>\nint main(){puts("10");}');
     const wrong = (await (await submit(201)).json()).submission;
     assert.equal(wrong.verdict, "Wrong Answer");
-    assert.equal(wrong.stdout + wrong.stderr, "");
+    assert.equal(wrong.stdout, "10\n");
+    assert.equal(wrong.stderr, "");
     for (const [source, verdict] of [
       ["int main( {", "Compilation Error"],
       ["int main(){return 2;}", "Runtime Error"],

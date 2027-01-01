@@ -141,7 +141,7 @@ export function Result({ row }: { row: Submission }) {
       {row.status === "completed" && (
         <div className="console">
           <span className="meta">
-            Standard output{row.stdoutTruncated ? " (truncated)" : ""}
+            Public example output{row.stdoutTruncated ? " (truncated)" : ""}
           </span>
           <pre>{row.stdout || "No output"}</pre>
           {(row.stderr || row.stderrTruncated) && (

@@ -74,6 +74,7 @@ jb_error jb_submit(const jb_job *job, jb_response *response)
     jb_error rc = jb_execute(&compile);
     jb_execution *run = &response->execution;
     if (rc == JB_OK && WIFEXITED(build.process.wait_status) && !WEXITSTATUS(build.process.wait_status)) {
+        jb_capture example_out = {0}, example_err = {0};
         for (int i = 0; i < count; ++i) {
             *run = (jb_execution){0};
             char *args[] = {build.program, NULL};
@@ -86,9 +87,12 @@ jb_error jb_submit(const jb_job *job, jb_response *response)
             rc = jb_execute(&execute);
             response->verdict = jb_classify(rc, &build, run, tests[i].expected, tests[i].out_len);
             /* Never return either stream from a hidden case, even on failure. */
-            if (i) {
-                run->out = (jb_capture){0};
-                run->err = (jb_capture){0};
+            if (i == 0) {
+                example_out = run->out;
+                example_err = run->err;
+            } else {
+                run->out = example_out;
+                run->err = example_err;
             }
             if (response->verdict != JB_ACCEPTED) break;
         }
