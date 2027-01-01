@@ -22,9 +22,12 @@ export interface ProblemDetail extends ProblemSummary {
   exampleOutput?: string;
 }
 
+export interface TestCase { input: string; output: string }
+
 export interface Publication extends Omit<ProblemDetail, "id"> {
   instructorId: number;
-  configuration: "echo";
+  configuration: "echo" | "custom";
+  hiddenCases?: TestCase[];
   exampleInput: string;
   exampleOutput: string;
 }
@@ -36,6 +39,7 @@ export type Verdict =
   | "Compilation Error"
   | "Runtime Error"
   | "Time Limit Exceeded"
+  | "Memory Limit Exceeded"
   | "Output Limit Exceeded"
   | "Internal Error";
 
@@ -43,7 +47,9 @@ export interface JudgeConfig {
   problemId: number;
   language: Language;
   fixtureId: 1 | 2;
-  sourceSha256: string;
+  sourceSha256: string | null;
+  expected?: Uint8Array | null;
+  hiddenCases?: TestCase[];
   stdin: Uint8Array;
 }
 

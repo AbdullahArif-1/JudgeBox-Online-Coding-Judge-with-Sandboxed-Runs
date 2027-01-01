@@ -13,7 +13,7 @@ try {
   await migrate(pool);
   const demo = secret("demo");
   await seed(pool, demo);
-  await transaction(pool, client => seedAccounts(client, demo));
+  await transaction(pool, client => seedAccounts(client, demo, secret));
   const { rows } = await pool.query("SELECT 1 FROM pg_roles WHERE rolname='judge_api'");
   if (!rows.length) await pool.query("CREATE ROLE judge_api LOGIN");
   // Only the generated hex string is interpolated into this utility statement.
@@ -22,7 +22,7 @@ try {
     GRANT SELECT ON users, labs, problems, test_cases, submissions TO judge_api;
     GRANT INSERT (slug,title,description,input_format,output_format,constraints,
       example_input,example_output,instructor_id,lab_id,published) ON problems TO judge_api;
-    GRANT INSERT (problem_id,language,fixture_id,source_sha256,stdin) ON test_cases TO judge_api;
+    GRANT INSERT (problem_id,language,fixture_id,source_sha256,stdin,expected,hidden) ON test_cases TO judge_api;
     GRANT INSERT (user_id,problem_id,language,source_sha256),
       UPDATE (status,verdict,error_code,stdout,stderr,stdout_truncated,stderr_truncated,finished_at)
       ON submissions TO judge_api`);

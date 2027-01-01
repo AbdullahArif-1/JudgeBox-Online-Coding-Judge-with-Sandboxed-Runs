@@ -47,6 +47,7 @@ async function signIn(page: Page, role = "instructor", direct = true) {
 }
 
 async function fill(page: Page) {
+  await page.getByLabel("Judge configuration").selectOption("echo");
   await page.getByLabel("Problem title").fill(draft.title);
   await page.getByLabel("Example input").fill(draft.exampleInput);
   await page.getByLabel("Example output").fill(draft.exampleOutput);

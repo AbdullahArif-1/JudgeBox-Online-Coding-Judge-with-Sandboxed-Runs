@@ -1,3 +1,4 @@
+import { withNewline } from "../services/publication.js";
 import net from "node:net";
 import { isAbsolute } from "node:path";
 import type { JudgeConfig, Outcome } from "../contracts/repositories.js";
@@ -13,21 +14,46 @@ const unavailable = {
 const timeout = { status: "failed", errorCode: "EXECUTION_TIMEOUT" } as const;
 const capacity = { status: "failed", errorCode: "CAPACITY_REACHED" } as const;
 
-// Index 5 is reserved. Verdict 7 describes daemon admission or system errors.
+// Verdict 7 describes daemon admission or system errors.
 export const grades = [
   "Accepted",
   "Wrong Answer",
   "Compilation Error",
   "Runtime Error",
   "Time Limit Exceeded",
-  null,
+  "Memory Limit Exceeded",
   "Output Limit Exceeded",
 ] as const;
 
-type Job = Pick<JudgeConfig, "fixtureId" | "stdin">;
+type Job = Pick<JudgeConfig, "fixtureId" | "stdin" | "expected" | "hiddenCases"> & {
+  source?: string; // Only the terminal fixture tests omit this.
+};
 export type Dispatch = (id: number, job: Job) => Promise<Outcome>;
 
 function request(id: number, job: Job) {
+  if (job.source !== undefined) {
+    const source = Buffer.from(job.source);
+    const parts: Uint8Array[] = [];
+    function append(input: Uint8Array, output: Uint8Array) {
+      const lengths = Buffer.alloc(8);
+      lengths.writeUInt32BE(input.length);
+      lengths.writeUInt32BE(output.length, 4);
+      parts.push(lengths, input, output);
+    }
+    append(job.stdin, job.expected ?? job.stdin);
+    for (const test of job.hiddenCases ?? [])
+      append(Buffer.from(withNewline(test.input)), Buffer.from(withNewline(test.output)));
+    const cases = Buffer.concat(parts);
+    if (!source.length || source.length > 65536 || cases.length > 32768)
+      throw new Error("Invalid judge packet");
+    const header = Buffer.alloc(20);
+    header.write("JBOX\x01\x03");
+    header.writeUInt16BE(job.fixtureId, 6);
+    header.writeUInt32BE(id, 8);
+    header.writeUInt32BE(cases.length, 12);
+    header.writeUInt32BE(source.length, 16);
+    return Buffer.concat([header, source, cases]);
+  }
   const bytes = Buffer.alloc(16 + job.stdin.byteLength);
   bytes.write("JBOX\x01\x01");
   bytes.writeUInt16BE(job.fixtureId, 6);
@@ -45,7 +71,6 @@ function frameSize(bytes: Buffer, id: number) {
     !bytes.subarray(0, 6).equals(responsePrefix) ||
     bytes.readUInt32BE(8) !== id ||
     verdict > 7 ||
-    verdict === 5 ||
     bytes.readUInt8(7) > 3 ||
     out > streamLimit ||
     err > streamLimit

@@ -3,7 +3,7 @@ import { createServer, type ViteDevServer } from "vite";
 import { readFileSync } from "node:fs";
 
 let server: ViteDevServer;
-const problem = { id: 43, title: "Published Echo" };
+const problem = { id: 43, title: "Published Echo", description: "Echo the input line." };
 const attempt = {
   id: 72, problemId: problem.id, title: problem.title, language: "cpp",
   createdAt: "2026-12-23T10:00:00Z", status: "completed", verdict: "Wrong Answer",
@@ -110,7 +110,7 @@ test("validation preserves edited C, timeout checks the allocated ID without rep
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("//review");
   await page.getByText("Submit solution").click();
-  await expect(page.getByText(/Only the exact approved Echo/)).toBeVisible();
+  await expect(page.getByText(/This problem or language is unavailable/)).toBeVisible();
   await expect(page.locator(".view-lines")).toContainText("//review");
   await expect(page.getByLabel("Editor language")).toHaveValue("c");
   await page.getByText("Restore source").click();

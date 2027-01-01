@@ -1,3 +1,4 @@
+import { validHidden } from "./publication.js";
 import { createHash } from "node:crypto";
 import type {
   JudgeRepositories,
@@ -9,8 +10,7 @@ import { grades, type Dispatch } from "../judge/daemon.js";
 import { ApiError } from "../middleware/errors.js";
 import { isId } from "../middleware/input.js";
 
-// Pin both sides of the proposed Echo mapping to the reviewed fixture bytes.
-// A seed change alone cannot silently authorize a different program.
+// Recognize legacy Echo data without treating the seed digest as the submitted source.
 const fixtures = {
   c: {
     id: 1,
@@ -48,7 +48,8 @@ function parseBody(body: unknown) {
     typeof language !== "string" ||
     !language ||
     typeof source !== "string" ||
-    !source ||
+    !source.trim() ||
+    /[\0\p{Cs}]/u.test(source) ||
     Buffer.byteLength(source) > 65536
   )
     throw new ApiError("INVALID_INPUT");
@@ -124,15 +125,16 @@ export function submissionService(repos: Repositories, dispatch: Dispatch) {
         config.problemId !== problemId ||
         config.language !== language ||
         config.fixtureId !== fixture.id ||
-        config.sourceSha256 !== fixture.digest ||
         !(config.stdin instanceof Uint8Array) ||
         config.stdin.byteLength > 32768 ||
-        !Buffer.from(config.stdin).equals(Buffer.from("JudgeBox\n"))
+        !validHidden(config.hiddenCases ?? []) ||
+        (config.expected == null
+          ? (config.sourceSha256 !== fixture.digest ||
+             !Buffer.from(config.stdin).equals(Buffer.from("JudgeBox\n")))
+          : (!(config.expected instanceof Uint8Array) || config.expected.byteLength > 4096))
       )
         throw new ApiError("SERVICE_UNAVAILABLE");
       const sourceSha256 = createHash("sha256").update(source).digest("hex");
-      if (sourceSha256 !== config.sourceSha256)
-        throw new ApiError("UNSUPPORTED_FIXTURE");
 
       const pending = await repos.createSubmission({
         userId,
@@ -151,7 +153,7 @@ export function submissionService(repos: Repositories, dispatch: Dispatch) {
       allocated(id);
       let outcome: Outcome;
       try {
-        outcome = await dispatch(id, config);
+        outcome = await dispatch(id, { ...config, source });
       } catch {
         outcome = { status: "failed", errorCode: "INTERNAL_ERROR" };
       }

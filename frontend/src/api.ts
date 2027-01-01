@@ -45,7 +45,7 @@ const messages: Record<string, string> = {
   INVALID_CREDENTIALS: "Incorrect email or password.",
   UNAUTHENTICATED: "Your session expired. Sign in again.",
   UNSUPPORTED_FIXTURE:
-    "Only the exact approved Echo program can run. Restore the original source.",
+    "This problem or language is unavailable.",
   SERVICE_UNAVAILABLE:
     "A required service is unavailable. Check the saved record before submitting again.",
   CAPACITY_REACHED:

@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 compose(){ bash demo/compose "$@"; }
 export DEMO_PASSWORD="$(compose run --rm --no-deps -T setup cat /keys/demo)"
+export TEACHER_PASSWORD="$(compose run --rm --no-deps -T setup cat /keys/instructor)"
+export STUDENT_A_PASSWORD="$(compose run --rm --no-deps -T setup cat /keys/student-a)"
+export STUDENT_B_PASSWORD="$(compose run --rm --no-deps -T setup cat /keys/student-b)"
 browser(){ (cd frontend && node live-tests/browser.mjs "$1"); }
 browser submit
 compose restart db

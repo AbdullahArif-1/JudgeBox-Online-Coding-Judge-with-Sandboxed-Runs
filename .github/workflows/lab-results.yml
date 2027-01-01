@@ -36,6 +36,7 @@ jobs:
           export DEMO_PASSWORD="$(openssl rand -hex 18)"
           node db/demo-labs.mjs
           make -C .. build/judged
+          sudo install -d -m 0700 -o "$(id -u)" /scratch
           coproc JUDGE { exec env -i PATH="$PATH" ../build/judged ../examples; }
           judge_pid=$JUDGE_PID
           trap 'kill -TERM "$judge_pid" 2>/dev/null || true; wait "$judge_pid" || true' EXIT

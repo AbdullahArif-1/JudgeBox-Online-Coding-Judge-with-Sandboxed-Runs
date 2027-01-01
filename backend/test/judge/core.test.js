@@ -48,7 +48,9 @@ test("real C codec and fixture callback over an inherited stream", async (t) => 
     return stream;
   });
   const dispatch = createDaemon({ socketPath });
-  const api = await listen(t, repository(), dispatch);
+  // Exercise the legacy fixture peer explicitly. The daemon suite sends source.
+  const api = await listen(t, repository(), (id, { fixtureId, stdin }) =>
+    dispatch(id, { fixtureId, stdin }));
   const responses = await Promise.all([
     api.post(sample()),
     api.post(sample("cpp")),

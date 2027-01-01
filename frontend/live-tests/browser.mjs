@@ -41,7 +41,12 @@ try {
   };
   const login = async (alias) => {
     await page.getByLabel("Email").fill(alias + "@example.test");
-    await page.getByLabel("Password").fill(password);
+    const credentials = {
+      instructor: process.env.TEACHER_PASSWORD,
+      "student-a": process.env.STUDENT_A_PASSWORD,
+      "student-b": process.env.STUDENT_B_PASSWORD,
+    };
+    await page.getByLabel("Password").fill(credentials[alias]);
     const pending = response("auth/login", "POST");
     await button("Sign in").click();
     const { token } = await (await pending).json();
@@ -54,10 +59,14 @@ try {
     await screenshot("login");
     await login("instructor");
     await button("Publish problem").click();
-    const title = "Echo lab " + Date.now();
+    const title = "Double a number " + Date.now();
     await page.getByLabel("Problem title").fill(title);
-    await page.getByLabel("Example input").fill("hello");
-    await page.getByLabel("Example output").fill("hello");
+    await page.getByLabel("Problem statement").fill("Read one integer and print twice its value.");
+    await page.getByLabel("Example input").fill("5");
+    await page.getByLabel("Example output").fill("10");
+    await page.getByLabel("Hidden input 1").fill("3927");
+    await page.getByLabel("Expected output 1").fill("7854");
+    await screenshot("publish");
     const publication = response("problems", "POST");
     await page.locator("form button").click();
     const published = await publication;
@@ -79,6 +88,34 @@ try {
       return (await result.json()).entries.find(e => e.displayName === "Student A")?.score ?? 0;
     };
     const before = await scores();
+    const detail = await page.request.get("/api/problems/" + problem.id, { headers });
+    assert.doesNotMatch(await detail.text(), /hiddenCases|3927|7854/);
+    const edit = async (program) => {
+      await page.locator(".monaco-editor .view-lines").first().click({position:{x:60,y:12}});
+      await page.keyboard.press("Control+a");
+      await page.keyboard.insertText(program);
+    };
+    await edit('#include <stdio.h>\nint main(){puts("10");}');
+    const wrong = (await (await submit(201)).json()).submission;
+    assert.equal(wrong.verdict, "Wrong Answer");
+    assert.equal(wrong.stdout + wrong.stderr, "");
+    for (const [source, verdict] of [
+      ["int main( {", "Compilation Error"],
+      ["int main(){return 2;}", "Runtime Error"],
+      ["int main(){for(;;){}}", "Time Limit Exceeded"],
+      ["#include <stdlib.h>\nint main(){void *volatile p=malloc(2147483648ULL);return !p;}", "Memory Limit Exceeded"],
+    ]) {
+      const res = await page.request.post("/api/submissions", {
+        headers, data: { source, problemId: problem.id, language: "c" },
+      });
+      assert.equal(res.status(), 201);
+      const {submission} = await res.json();
+      assert.equal(submission.verdict, verdict);
+      const saved = await page.request.get("/api/submissions/" + submission.id, {headers});
+      assert.deepEqual((await saved.json()).submission, submission);
+    }
+    assert.equal(await scores(), before);
+    await edit('#include <stdio.h>\nint main(void) {\n    int n;\n    scanf("%d", &n);\n    printf("%d\\n", 2*n);\n    return 0;\n}');
     let id;
     for (let attempt = 0; attempt < 2; attempt++) {
       const reply = await submit(201);
@@ -89,6 +126,7 @@ try {
       await expect(page.locator(".result")).toContainText("Submission #" + id);
       assert.equal(await scores(), before + 1);
     }
+    await screenshot("double");
     await button("Submissions").click();
     const saved = response("submissions/" + id, "GET");
     await page.locator(".attempt").filter({ hasText: "#" + id + " " }).click();
@@ -167,10 +205,10 @@ try {
       await expect(page.getByLabel("Submission ID")).toBeVisible();
       await button("Workspace").click();
       await expect(lines).toContainText("// changed");
-      const rejected = await submit(422);
+      const changed = await submit(201);
       const expected = (await readFile("src/echo.c", "utf8")) + "// changed";
-      assert.equal(rejected.request().postDataJSON().source, expected);
-      await expect(page.locator(".inline-error[role=alert]")).toContainText("approved");
+      assert.equal(changed.request().postDataJSON().source, expected);
+      assert.equal((await changed.json()).submission.verdict, "Accepted");
       await button("Restore source").click();
       const records = [];
       for (const language of ["c", "cpp"]) {

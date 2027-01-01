@@ -62,3 +62,11 @@
 .publication .actions {
   margin-top: 16px;
 }
+
+.publication textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
+  resize: vertical;
+}
+.live .statement-body p { white-space: pre-wrap; overflow-wrap: anywhere; }

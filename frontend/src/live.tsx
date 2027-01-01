@@ -259,8 +259,11 @@ function Lab({
       active = false;
     };
   }, [token, leave]);
-  function reset(next: Language) {
-    setSource(fixtures[next]);
+  function reset(next: Language, target = problem) {
+    const starter = next === "c"
+      ? "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}\n"
+      : "#include <iostream>\n\nint main() {\n    return 0;\n}\n";
+    setSource(target?.description === "Echo the input line." ? fixtures[next] : starter);
     setLang(next);
     setRevision((n) => n + 1);
     setRow(undefined);
@@ -272,7 +275,7 @@ function Lab({
       const data = await request<{ problem: Detail }>("/problems/" + id, token);
       if (data.problem.id !== id) throw new Error();
       setProblem(data.problem);
-      reset("c");
+      reset("c", data.problem);
       setPage("workspace");
     });
   }
@@ -282,7 +285,7 @@ function Lab({
     void perform("Judging on Linux…", async () => {
       if (!source.trim())
         throw new RequestFailure(
-          "Enter a program or restore the approved source.",
+          "Enter a program or restore the starter code.",
         );
       const result = await request<{ submission: Submission }>(
         "/submissions",
@@ -454,7 +457,7 @@ function Lab({
           {page === "catalogue" && (
             <>
               <Heading title={titles.catalogue}>
-                Select a problem to open its approved programs.
+                Choose a problem to solve in C or C++.
               </Heading>
               <div className="table-wrap">
                 <table>
@@ -545,7 +548,7 @@ function Lab({
                   </div>
                   <div className="statement-body">
                     <p>{problem.description}</p>
-                    {problem.exampleInput && problem.exampleOutput && (
+                    {problem.exampleInput !== undefined && problem.exampleOutput !== undefined && (
                       <section className="example">
                         <span>Example input</span>
                         <pre>{problem.exampleInput}</pre>
@@ -568,7 +571,7 @@ function Lab({
                 <section className="editor-stack panel">
                   <div className="pane-title">
                     <FileCode2 size={16} />
-                    echo.{lang}
+                    main.{lang}
                     <select
                       className="right"
                       aria-label="Editor language"
@@ -633,8 +636,7 @@ function Lab({
               </div>
               <p className="footnote">
                 <Terminal />
-                Only the exact approved source can run. Ctrl/Cmd + Enter submits
-                it to the judge.
+                Ctrl/Cmd + Enter submits your code. Hidden case output stays private.
               </p>
             </>
           )}

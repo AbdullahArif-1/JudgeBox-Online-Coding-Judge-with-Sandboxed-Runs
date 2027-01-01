@@ -3,7 +3,7 @@ import type {
   ProblemSummary, Publication, StoredSubmission, SubmissionIdentity, Verdict,
 } from "../contracts/repositories.js";
 import { ApiError } from "../middleware/errors.js";
-import { publication } from "../services/publication.js";
+import { publication, withNewline } from "../services/publication.js";
 
 export type HistoryEntry = SubmissionIdentity & {
   title: string;
@@ -25,45 +25,33 @@ export function labRepositories(rows: Rows): LabRepositories {
     async publishProblem(input) {
       const { title, description, configuration, exampleInput, exampleOutput } = input;
       const problem = publication(
-        { title, description, configuration, exampleInput, exampleOutput },
+        { title, description, configuration, exampleInput, exampleOutput,
+          ...(configuration === "custom" ? { hiddenCases: input.hiddenCases } : {}) },
         input.instructorId,
       );
-      // One statement, so a pool cannot switch connections between writes.
-      // Only copy cases matching the two fixture hashes pinned by the bridge.
-      const [result] = await rows<{
-        authorized: boolean; id: number | null; title: string; ready: boolean;
-      }>(
+      // Both languages and the public description commit in one statement.
+      const [result] = await rows<{ authorized: boolean; id: number | null; title: string }>(
         `WITH author AS (
            SELECT id FROM users WHERE id=$1 AND role='instructor'
-         ), fixtures AS (
-           SELECT language, fixture_id, source_sha256, stdin
-           FROM test_cases c JOIN problems p ON p.id=c.problem_id
-           WHERE p.slug='echo' AND p.published AND stdin=$9
-             AND ((language='c' AND fixture_id=1 AND source_sha256=$10)
-               OR (language='cpp' AND fixture_id=2 AND source_sha256=$11))
          ), created AS (
            INSERT INTO problems (slug,title,description,input_format,output_format,
              constraints,example_input,example_output,instructor_id,lab_id,published)
-           SELECT $2,$3,$4,$5,$6,$7,$8,$8,id,1,true FROM author
-           WHERE (SELECT count(*) FROM fixtures)=2
+           SELECT $2,$3,$4,$5,$6,$7,$8,$9,id,1,true FROM author
            ON CONFLICT (slug) DO NOTHING RETURNING id,title
          ), attached AS (
-           INSERT INTO test_cases(problem_id,language,fixture_id,source_sha256,stdin)
-           SELECT id,language,fixture_id,source_sha256,stdin FROM created CROSS JOIN fixtures
-           RETURNING problem_id
+           INSERT INTO test_cases(problem_id,language,fixture_id,stdin,expected,hidden)
+           SELECT id,lang,num,$10,$11,$12 FROM created
+           CROSS JOIN (VALUES ('c',1),('cpp',2)) AS languages(lang,num)
          )
          SELECT EXISTS(SELECT FROM author) AS authorized,
-                (SELECT count(*) FROM fixtures)=2 AS ready,
                 (SELECT id::float8 FROM created) AS id,
                 (SELECT title FROM created) AS title`,
-        [input.instructorId, "echo-" + randomUUID(), title, description,
+        [input.instructorId, "problem-" + randomUUID(), title, description,
           problem.inputFormat, problem.outputFormat, problem.constraints, exampleInput,
-          Buffer.from("JudgeBox\n"),
-          "2f5c4d9f6487f4caeca18b0126b2f0fc8f62beb20b8101247aebe85d5a80cf80",
-          "ebf042e9cedff4bcfb50320aaa3a9a3ebac33c91304f6c218ffa461a4004e1f6"],
+          exampleOutput, Buffer.from(withNewline(exampleInput)), Buffer.from(withNewline(exampleOutput)),
+          JSON.stringify(problem.hiddenCases ?? [])],
       );
       if (!result?.authorized) throw new ApiError("FORBIDDEN");
-      if (!result.ready) throw new ApiError("UNSUPPORTED_FIXTURE");
       if (!result.id) throw new ApiError("PUBLICATION_CONFLICT");
       return { id: result.id, title: result.title };
     },
