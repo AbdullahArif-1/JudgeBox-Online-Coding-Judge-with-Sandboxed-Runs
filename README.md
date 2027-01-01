@@ -1,120 +1,241 @@
+<img align="right" width="124" alt="" src="frontend/src/engine.svg">
+
 # JudgeBox
 
-Teachers publish programming problems and students submit C or C++ solutions for automatic grading on Linux.
+JudgeBox lets instructors publish programming problems and students submit C or C++ solutions for automatic grading in isolated Linux processes.
 
-**Live deployment and demo video** are pending. [Run locally](#run-it-locally) · [Instructor screen](docs/screenshots/publish.png) · [OpenAPI](docs/openapi.json) · [VM setup](docs/deployment.md)
+[Quick start](#run-it-locally) · [Try a submission](#try-a-submission) · [OS walkthrough](#how-the-os-core-works) · [Test results](#results) · [Team](#team)
 
-![Student solution accepted on a locally published problem](docs/screenshots/main.png)
+**Operating Systems Lab · CC323L** · University of Management and Technology, Lahore
+
+**Demo** — [Open the current branch](https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs/tree/feat/judgebox-black-ui) and run it in GitHub Codespaces or Docker. Public URL and demo video pending.
+
+<details>
+<summary>See the coding workspace and instructor form</summary>
+
+These captures show the grading workflow before the monochrome interface update.
+
+![Student workspace showing a C solution and its Accepted verdict](docs/screenshots/main.png)
+
+![Instructor form for publishing a problem and its test cases](docs/screenshots/publish.png)
+
+</details>
 
 ## Features
 
-- Instructors publish a statement, a public example and up to seven hidden cases. The example is graded first. A missing final newline is added to each nonempty input and expected output. Other whitespace matters.
-- Students edit up to 65536 UTF-8 bytes in Monaco, submit and reopen private results. Source is compiled and discarded. The database retains its digest, result and public streams. Signing out clears the editor.
-- Grades include Accepted, Wrong Answer, Compilation Error, Runtime Error, Time Limit Exceeded, Memory Limit Exceeded and Output Limit Exceeded. The first failing case decides the grade. Hidden stdout and stderr never appear in history.
-- Lab 1 ranks students by distinct accepted problems. Solving a problem twice gives one point.
+- **Publish a problem.** Write the statement, give one public example and add up to seven hidden cases. Only instructors can publish.
+- **Submit C17 or C++17.** Write up to 64 KiB of source in Monaco. Each test runs in a fresh process. The first failure determines the verdict.
+- **Review a private result.** Reopen an attempt by submission ID. JudgeBox saves a source digest, the verdict and public output. It discards the source and keeps hidden output out of the response.
+- **Compare lab scores.** Earn one point per distinct solved problem. Tied scores share a rank, such as 1, 1, 3.
 
 ## How the OS core works
 
-The C daemon keeps a four-slot FIFO and two worker processes. Each worker uses fork, dup2 and exec to start the compiler and a fresh process for each case. A socket pair feeds stdin. Pipes carry stdout, stderr and launch errors. The parent uses poll and wait4 to drain output, time the run and reap children. A monotonic deadline triggers SIGKILL. A failed memory allocation observed by the worker is separate from an ordinary crash.
+If a submission loops forever, its parent process stops it, collects its exit status and moves on to the next job.
 
-The networkless judge uses an unprivileged UID, no capabilities, a read-only container filesystem and bounded temporary storage. Landlock and seccomp restrict the compiler and submitted program separately. Programs get 128 MiB of virtual space, one CPU second, a 500 ms wall deadline and 4096 bytes per captured stream. Thread creation, child processes, sockets and file I/O are outside the exercise model. Use a dedicated host for supervised evaluation. Independent security review remains necessary before broader use.
+1. **Queue the request.** The [daemon](core/src/server.c) accepts jobs over a private Unix socket. It owns a [four-slot FIFO](core/src/queue.c) and dispatches work to [two worker processes](core/src/worker.c). Job IDs match replies to clients even when the second job finishes first.
+2. **Compile once.** [Submission handling](core/src/submission.c) sends the source to GCC or G++ in a private temporary directory. A successful build produces one static executable. A failed build returns compiler diagnostics.
+3. **Run each case.** The [runner](core/src/runner.c) calls `fork()`. The child redirects standard streams with `dup2()`, applies the sandbox and loads the program with `execvp()`. The parent feeds input through a socket pair and drains stdout and stderr through pipes using `poll()`.
+4. **Enforce limits and grade.** The parent checks a monotonic clock, sends `SIGKILL` on timeout and calls `wait4()` to collect status and resource use. The [verdict code](core/src/verdict.c) checks termination and output limits before comparing stdout byte for byte. The worker removes temporary files.
+
+| Resource | Compiler | Student program, per case |
+| --- | ---: | ---: |
+| Elapsed time | 8 s | 500 ms |
+| CPU time, soft limit | 5 s | 1 s |
+| Virtual address space | 512 MiB | 128 MiB |
+| Captured output | 4,096 bytes combined | 4,096 bytes each for stdout and stderr |
+
+[Resource limits](core/src/limits.c) use `setrlimit()`. [Sandbox policies](core/src/sandbox.c) use Landlock to restrict file access and seccomp to restrict system calls. The compiler can start helpers. Submitted programs cannot create processes or sockets. The judge runs without root privileges or network access.
+
+<details>
+<summary>How to read a verdict</summary>
+
+| Verdict | Meaning |
+| --- | --- |
+| Accepted | Every supplied test passed. |
+| Wrong Answer | Standard output differed from the expected bytes, including whitespace. |
+| Compilation Error | The compiler could not build the program. |
+| Runtime Error | The program exited unsuccessfully or received a fatal signal. |
+| Time Limit Exceeded | The elapsed deadline expired or Linux signalled the CPU limit. |
+| Memory Limit Exceeded | The worker observed a denied allocation. A crash alone is insufficient evidence. |
+| Output Limit Exceeded | Standard output or standard error exceeded the capture limit. |
+
+A judge setup or communication failure is a service error. Check the saved attempt before resubmitting.
+
+</details>
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    UI[React and Monaco] -->|HTTP| API[Express]
-    API <--> DB[(PostgreSQL)]
-    API <-->|Unix socket| D[C daemon]
-    D --> Q[FIFO] --> W[Two workers]
-    W --> G[GCC or G++] --> R[Isolated run]
-    R -->|pipes and wait status| W
-    W -->|ID and verdict| D
+flowchart TD
+    UI["React + Monaco"] <-->|HTTP| API["Express API"]
+    API <--> DB[("PostgreSQL")]
+    API <-->|Unix socket| D["C daemon"]
+    D --> Q["FIFO · 4 slots"]
+    Q --> W["2 workers"]
+    W --> R["Compile once, run each case separately"]
+    R -->|Output and status| W
+    W -->|Job ID and verdict| D
 ```
 
-[Isolation and recovery](docs/architecture.md) · [Protocol](docs/interfaces.md) · [Handbook tracker](docs/requirements.md)
+The API records a pending attempt in PostgreSQL before dispatch and checks the returned ID before saving its verdict. Each submission gets its own ID.
+
+[Architecture and recovery](docs/architecture.md) · [IPC protocol](docs/interfaces.md) · [Course requirements](docs/requirements.md) · [OpenAPI](docs/openapi.json) · [Linux VM deployment](docs/deployment.md)
 
 ## Results
 
-Local WSL2 Docker run on 1 January 2027. The judge logged 500 ms for the infinite loop, 12 ms for the blocked process-creation probe and 15 ms for the denied 2 GiB request. A later C solution was accepted. These are execution wall times excluding compilation. VM measurements are pending.
+One local run on **1 January 2027** used Docker on WSL2. The judge logged the following execution times, excluding compilation. Measurements from a deployed VM are pending.
+
+| Test | Observed verdict | Wall time |
+| --- | --- | ---: |
+| Infinite loop | Time Limit Exceeded | 500 ms |
+| Blocked request to create a child process | Runtime Error | 12 ms |
+| Denied 2 GiB allocation | Memory Limit Exceeded | 15 ms |
+| Valid C solution after the failures | Accepted | — |
+
+The process probe is bounded and nonrecursive. The memory probe requests space without filling it. The last job verifies that grading still works.
 
 ## Run it locally
 
-Use x86-64 Linux with Docker Engine and Compose v2, including supported WSL2 installations. The kernel needs Landlock ABI 3+, seccomp, cgroup v2 and permission for an unprivileged parent to trace its own child. Use the integration branch until merged.
+These instructions use `feat/judgebox-black-ui`, which includes the current interface and isolated judge.
+
+**GitHub Codespaces** — Select that branch on GitHub, choose **Code → Codespaces** and open a codespace for it. Wait for the development container to finish, then skip to [Start the services](#start-the-services).
+
+**Linux or WSL2** — Use x86-64 Linux with Docker Engine and Compose v2. The kernel must support Landlock ABI 3+, seccomp, cgroup v2 and tracing a direct child. If these checks fail in Codespaces or locally, switch to a compatible Linux VM and leave the sandbox enabled.
 
 ```sh
-git clone -b feat/p2-isolated-submissions https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
+git clone --branch feat/judgebox-black-ui https://github.com/AbdullahArif-1/JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs.git
 cd JudgeBox-Online-Coding-Judge-with-Sandboxed-Runs
+```
+
+### Start the services
+
+Run these commands from the repository root. Compose generates the demo credentials on first start. No `.env` file is required.
+
+```sh
 docker compose up -d --build --wait
 docker compose ps -a
+curl -fsS http://127.0.0.1:3180/api/health
 ```
 
-Open [JudgeBox](http://127.0.0.1:3180). The API contract is served at [/openapi.json](http://127.0.0.1:3180/openapi.json). Foreground startup also works with `docker compose up`. Keys and setup should exit successfully. No .env file is required. For Codespaces select this branch, create the codespace and wait for the dev container. Run the Compose commands and open port 3180 privately. Run the proof below before class. If sandbox setup fails on that host, use the Linux VM.
+Expect `app`, `db` and `judge` to be healthy. The one-time `keys` and `setup` jobs should show `Exited (0)`. The health endpoint checks the API. A real submission checks the entire path.
 
-### Teacher demonstration
+- **Codespaces** — Open **Ports → 3180 → Forwarded Address**. Keep the port private.
+- **Local Docker** — Open [JudgeBox on port 3180](http://127.0.0.1:3180).
 
-In a private terminal read the generated passwords, in order, for `instructor@example.test`, `student-a@example.test`, `student-b@example.test` and `student@example.test`. Never record this terminal. On upgrade, seeded accounts using the old shared demo password receive individual passwords. Keep the keys and data volumes together.
+### Sign in
 
-```sh
-docker compose run --rm --no-deps -T setup cat /keys/instructor /keys/student-a /keys/student-b /keys/demo
-```
+Run only the command for the account you need in a **private terminal**. Keep this terminal out of screen shares and recordings.
 
-1. As instructor, publish **Double a number**. Ask for twice one integer. Set the example to 5 and 10. Set hidden case count to 1 and enter 7 and 14. Sign out.
-2. As Student A, submit `#include <stdio.h>` followed on another line by `int main(void){puts("10");}`. Expect Wrong Answer. Replace the program with the following and submit again.
+| Account | Email | Read the generated password |
+| --- | --- | --- |
+| Instructor | `instructor@example.test` | `docker compose run --rm --no-deps -T setup cat /keys/instructor` |
+| Student A | `student-a@example.test` | `docker compose run --rm --no-deps -T setup cat /keys/student-a` |
+| Student B | `student-b@example.test` | `docker compose run --rm --no-deps -T setup cat /keys/student-b` |
+| Demo student | `student@example.test` | `docker compose run --rm --no-deps -T setup cat /keys/demo` |
+
+### Try a submission
+
+**As instructor**, choose **Publish problem**. Name it **Add two numbers**, select **Custom · C / C++** and set **Hidden case count** to **2**. Ask students to read two integers between −1,000 and 1,000 and print their sum followed by a newline.
+
+| Case | Input | Expected output |
+| --- | --- | --- |
+| Public example | `10 10` | `20` |
+| Hidden 1 | `20 20` | `40` |
+| Hidden 2 | `100 100` | `200` |
+
+Publish and sign out. JudgeBox adds a missing final newline to nonempty test fields. Spaces and final newlines in the program's output count.
+
+**As Student A**, open the problem, select **C** and submit this program.
 
 ```c
 #include <stdio.h>
 int main(void) {
-    int n;
-    if (scanf("%d", &n) != 1) return 1;
-    printf("%d\n", 2 * n);
+    puts("20");
     return 0;
 }
 ```
 
-3. Expect Accepted. Reopen the saved ID and check the leaderboard. As Student B, try the same ID and verify that it is private.
-4. On an idle, disposable stack run the following. The process test makes at most eight nonrecursive attempts and the first is blocked. The allocation test requests memory without filling it. The recovery script deliberately kills one idle worker, waits for a new socket and repeats the tests. Never run a recursive process bomb.
+**Wrong Answer** is expected. The visible example passes, but the same program prints `20` when the next test expects `40`. Replace it with a solution that reads each input.
 
-```sh
-docker compose exec -T judge python3 tests/integration/sandbox.py
-docker compose logs --tail 16 judge
-bash demo/recovery.sh
-curl -fsS http://127.0.0.1:3180/api/health
+```c
+#include <stdio.h>
+int main(void) {
+    int a, b;
+    if (scanf("%d %d", &a, &b) != 2) return 1;
+    printf("%d\n", a + b);
+    return 0;
+}
 ```
 
-The last Accepted run checks the judge. The health endpoint checks HTTP only. If a service is unavailable, inspect `docker compose logs --tail 40 setup app judge` and check saved IDs before retrying. Use `docker compose down` to stop while retaining volumes.
+Expect **Accepted**. Select **View saved submission**, note the ID and check **Leaderboard → Lab 1**. Submit the correct solution again to verify the score stays the same.
 
-### Regression tests
+**As Student B**, open **Submissions** and look up Student A's submission ID. The result should be unavailable to this account.
+
+### Verify the Linux judge
+
+Run the [controlled checks](tests/integration/sandbox.py) on an idle, disposable demo stack.
+
+```sh
+docker compose exec -T judge ps -eo pid,ppid,stat,comm
+docker compose exec -T judge python3 tests/integration/sandbox.py
+docker compose logs --tail 16 judge
+```
+
+Look for one `judged` parent and two workers. The suite deliberately produces error verdicts and should finish with `PASS sandbox and recovery`. Its printed times include compilation. The judge log's `wall_ms` measures execution.
+
+<details>
+<summary>Regression tests and worker recovery</summary>
+
+Run the Linux tests and the database checks on a disposable stack.
 
 ```sh
 docker compose run --rm --build -T core-dev bash -ec 'make test && make demo && make memcheck'
 docker compose run --rm --build -T verify
-# For the browser suite use Node 24 on the host.
+```
+
+For browser tests, use Node.js 24 on the host.
+
+```sh
 npm --prefix frontend ci
 (cd frontend && npx playwright install --with-deps chromium)
 JUDGEBOX_BROWSER=chromium npm --prefix frontend test
+```
+
+**Disruptive tests** — Run these only on a separate disposable stack with no other users. The first stops an idle worker and checks the replacement pool. The [live browser test](docs/live-demo.md) creates submissions, restarts services and simulates a judge outage.
+
+```sh
+bash demo/recovery.sh
 JUDGEBOX_BROWSER=chromium bash demo/e2e.sh
 ```
 
-Use a disposable project for the live browser suite. It creates real submissions, restarts services and tests an outage. The terminal demo tests trusted fixtures. The live site uses the isolated source path. Earlier sprint notes describe their original scope.
+</details>
+
+If startup fails, inspect `docker compose logs --tail 40 setup app judge`. Stop the stack with `docker compose down` to retain named volumes. Keep the data and key volumes together.
+
+For supervised deployment, use a dedicated Linux VM. The judge shares the host kernel. Review isolation and access controls independently before allowing outside users.
 
 ## Tech stack
 
-Linux C17, GCC/G++, Make, PostgreSQL 16, Node 24, Express, TypeScript, React, Vite, Monaco, Playwright and Docker Compose.
+| Layer | Tools |
+| --- | --- |
+| Web interface | React, TypeScript, Vite, Monaco Editor |
+| API and storage | Node.js 24, Express, PostgreSQL 16 |
+| Judge | Linux, C17, GCC, G++, Make |
+| Testing and delivery | Playwright, Valgrind, Docker Compose, GitHub Actions |
 
 ## Team
 
-| Member | Work and viva guide |
+| Member | Area and code walkthrough |
 | --- | --- |
-| [Abdullah Arif](https://github.com/AbdullahArif-1) | [Compiler, runner, live UI, publication, sockets and P2 integration](docs/viva/abdullah.md) |
-| [M Zain ul Abidin Suharwardi](https://github.com/zainulabidin60830-max) | [Limits, verdicts, PostgreSQL and lab scores](docs/viva/zain.md) |
-| [Mobeen Ahsan](https://github.com/Mobeen006) | [FIFO, worker pool and private history](docs/viva/mobeen.md) |
-| Shujaan Ali Shahid | [Socket and integration assignment](docs/viva/shujaan.md) covered by Abdullah during Shujaan's absence |
+| [Abdullah Arif](https://github.com/AbdullahArif-1) | [Compiler, runner, web interface, problem publishing and integration](docs/viva/abdullah.md) |
+| [M Zain ul Abidin Suharwardi](https://github.com/zainulabidin60830-max) | [Resource limits, verdicts, PostgreSQL and scoring](docs/viva/zain.md) |
+| [Mobeen Ahsan](https://github.com/Mobeen006) | [FIFO queue, worker pool and private history](docs/viva/mobeen.md) |
+| Shujaan Ali Shahid | [Socket and integration assignment](docs/viva/shujaan.md), covered by Abdullah during Shujaan's absence |
 
 ## AI usage
 
-OpenAI Codex assisted with implementation, debugging, tests, CI and documentation, including the P2 sandbox and web integration. See the [disclosure](docs/ai-usage.md). Human reviews and viva participation are separate.
+The team used OpenAI Codex for implementation, debugging, tests, CI and documentation, including the sandbox and web integration. The [assistance record](docs/ai-usage.md) describes the work and the checks performed.
 
 ## Licence
 
-[MIT proposal](docs/licence.md) pending contributor and course approval.
+The team has [proposed the MIT licence](docs/licence.md). Contributor and course approval are pending.
