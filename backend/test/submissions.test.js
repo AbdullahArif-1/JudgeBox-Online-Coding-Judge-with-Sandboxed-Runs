@@ -155,3 +155,23 @@ test("missing local socket persists an unavailable attempt", async (t) => {
     "SERVICE_UNAVAILABLE",
   );
 });
+
+test("private history ignores owner selectors and excludes source and streams", async (t) => {
+  const repos = repository();
+  const createdAt = "2026-12-01T00:00:00.000Z";
+  repos.listOwnedSubmissions = async (owner) =>
+    [...repos.rows.values()].filter(r => r.userId === owner).reverse()
+      .map(r => ({ ...r, createdAt, title: "Echo" }));
+  const api = await listen(t, repos, async () => complete);
+  assert.equal((await api.get("", "invalid")).status, 401);
+  assert.deepEqual((await api.get("")).body, { submissions: [] });
+  await api.post(sample());
+  await api.post(sample("cpp"));
+  const other = await api.login("other");
+  assert.deepEqual((await api.get("?userId=7", other)).body, { submissions: [] });
+  assert.equal((await api.get(2, other)).status, 404);
+  assert.deepEqual((await api.get("")).body.submissions, [2, 1].map(id => ({
+    id, createdAt, problemId: 31, title: "Echo", language: id === 2 ? "cpp" : "c",
+    status: "completed", verdict: "Accepted",
+  })));
+});

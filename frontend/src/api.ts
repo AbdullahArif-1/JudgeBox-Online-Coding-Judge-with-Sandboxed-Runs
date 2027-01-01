@@ -65,7 +65,8 @@ export async function request<T>(
   token?: string,
   body?: object,
 ): Promise<T> {
-  const signal = AbortSignal.timeout(path === "/submissions" ? 140000 : 30000);
+  const submitting = path === "/submissions" && !!body;
+  const signal = AbortSignal.timeout(submitting ? 140000 : 30000);
   let response: Response;
   try {
     response = await fetch("/api" + path, {
@@ -82,21 +83,28 @@ export async function request<T>(
     const reason = signal.aborted ? "Request timed out." : "Connection lost.";
     throw new RequestFailure(
       reason +
-        (path === "/submissions"
+        (submitting
           ? " The submission may have been saved. No automatic retry was sent."
           : " Please try again."),
     );
   }
+  const savedId = /^\/api\/submissions\/([1-9]\d*)$/.exec(
+    response.headers.get("Location") ?? "",
+  )?.[1];
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    const savedId = /^\/api\/submissions\/([1-9]\d*)$/.exec(
-      response.headers.get("Location") ?? "",
-    )?.[1];
     throw new RequestFailure(
       messages[data?.error?.code] ?? "Service error (" + response.status + ").",
       response.status,
       savedId,
     );
   }
-  return response.json();
+  try {
+    return await response.json();
+  } catch {
+    throw new RequestFailure(
+      submitting ? "Incomplete reply. Check saved submissions before trying again."
+        : "Incomplete reply. Please try again.", 0, savedId,
+    );
+  }
 }
