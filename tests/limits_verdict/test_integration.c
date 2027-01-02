@@ -101,6 +101,12 @@ static void output_and_status(void)
     CHECK(jb_classify(JB_OK, &built, &result, boundary + 1, JB_CAPTURE_MAX) == JB_ACCEPTED);
     passed("exact 4096-byte capture boundary");
 
+    unsigned char expected[JB_CAPTURE_MAX];
+    memcpy(expected, boundary + 1, sizeof(expected));
+    expected[sizeof(expected) - 1] ^= 1;
+    CHECK(jb_classify(JB_OK, &built, &result, expected, sizeof(expected)) == JB_WRONG_ANSWER);
+    passed("only the last byte differs at 4096 bytes: Wrong Answer");
+
     result = run_mode('R', &normal_limits);
     expect_exit(&result, 7);
     CHECK(jb_classify(JB_OK, &built, &result, NULL, 0) == JB_RUNTIME_ERROR);
@@ -113,6 +119,11 @@ static void output_and_status(void)
     expect_exit(&result, 0);
     CHECK(result.out.len == JB_CAPTURE_MAX && result.out.truncated);
     CHECK(jb_classify(JB_OK, &built, &result, NULL, 0) == JB_OUTPUT_LIMIT);
+    memset(expected, 'x', sizeof(expected));
+    CHECK(memcmp(result.out.data, expected, sizeof(expected)) == 0);
+    CHECK(jb_classify(JB_OK, &built, &result, expected, sizeof(expected)) == JB_OUTPUT_LIMIT);
+    passed("4097 bytes with a matching 4096-byte prefix: Output Limit Exceeded");
+
     result = run_mode('D', &normal_limits);
     expect_exit(&result, 0);
     CHECK(result.err.len == JB_CAPTURE_MAX && result.err.truncated);
